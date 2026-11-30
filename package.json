@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@fontsource/inter": "^5.2.8",
+    "@fontsource/scheherazade-new": "^5.3.0",
     "dompurify": "^3.5.0",
     "dotenv": "^17.2.3",
     "express": "^5.1.0",

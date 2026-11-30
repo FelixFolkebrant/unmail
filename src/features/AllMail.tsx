@@ -33,43 +33,43 @@ export function AllMail() {
     data?.merges.filter((m) => !m.undone).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) || [];
   return (
     <main className="workspace">
-      <ViewHeader title="All mail" count={`${data?.messages.length || 0} messages`}>
-        <div className="mail-filters">
-          <label className="mail-search">
-            <Search size={17} />
-            <input
-              aria-label="Search all mail"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search mail…"
-            />
-          </label>
-          <select
-            aria-label="Filter by category"
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-          >
-            <option value="all">All categories</option>
-            <option value="uncertain">Needs a category</option>
-            {categories.map((c) => (
-              <option key={c} value={c}>
-                {categoryLabels[c]}
-              </option>
-            ))}
-          </select>
-          {selectedId && (
-            <Button variant="ghost" onClick={() => navigate('mail')}>
-              Show all mail
-            </Button>
-          )}
-          {activeMerges.length > 0 && (
-            <Button onClick={() => setMergesOpen(true)}>
-              <Link2 size={15} />
-              Merge history
-            </Button>
-          )}
-        </div>
-      </ViewHeader>
+      <ViewHeader title="All mail" count={`${data?.messages.length || 0} messages`} />
+      <div className="mail-filters">
+        <label className="mail-search">
+          <Search size={17} />
+          <input
+            aria-label="Search all mail"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search mail…"
+          />
+        </label>
+        <select
+          aria-label="Filter by category"
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+        >
+          <option value="all">All categories</option>
+          <option value="uncertain">Needs a category</option>
+          {categories.map((c) => (
+            <option key={c} value={c}>
+              {categoryLabels[c]}
+            </option>
+          ))}
+        </select>
+        {selectedId && (
+          <Button variant="ghost" onClick={() => navigate('mail')}>
+            Show all mail
+          </Button>
+        )}
+        {activeMerges.length > 0 && (
+          <Button onClick={() => setMergesOpen(true)}>
+            <Link2 size={15} />
+            Merge history
+          </Button>
+        )}
+      </div>
+
       <div className="panel mail-list">
         {messages.length ? (
           <table>

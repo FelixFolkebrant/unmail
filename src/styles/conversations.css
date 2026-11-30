@@ -3,7 +3,7 @@
   background: white;
 }
 .conversation-app .sidebar {
-  background: #f6f8f5;
+  background: #fff;
   border-right: 1px solid var(--line);
 }
 .conversations-workspace {
@@ -18,16 +18,18 @@
 .conversation-list {
   min-width: 0;
   border-right: 1px solid var(--line);
-  background: #fafbf8;
+  background: #fff;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 .conversation-list > header {
-  padding: 32px 23px 0;
+  margin: 14px 10px 0;
+  padding: 20px 13px 0;
+  border-radius: 4px;
 }
-.conversation-list h1 {
-  font-size: 21px;
+.conversation-list .painted h1 {
+  font-size: 37px;
 }
 .conversation-list .header-count {
   margin-top: 12px;
@@ -35,7 +37,7 @@
 }
 .conversation-list .tabs {
   margin-top: 20px;
-  gap: 28px;
+  gap: 20px;
 }
 .conversation-list .tabs button {
   font-size: 12px;
@@ -61,7 +63,7 @@
   background: var(--selected);
 }
 .conversation-row:hover:not(.selected) {
-  background: #eff3ed;
+  background: var(--soft);
 }
 .conversation-row strong {
   font-size: 14px;
@@ -69,7 +71,7 @@
 }
 .conversation-row time {
   font-size: 11px;
-  color: #838d85;
+  color: var(--muted);
   white-space: nowrap;
 }
 .conversation-row h3 {
@@ -90,7 +92,7 @@
 }
 .conversation-row-copy > p {
   margin-top: 5px;
-  color: #737f75;
+  color: var(--muted);
   font-size: 13px;
   line-height: 1.5;
   display: -webkit-box;
@@ -100,7 +102,7 @@
 }
 .conversation-thread {
   --thread-gutter: clamp(24px, 3vw, 48px);
-  background: #f6f8f6;
+  background: #fafafa;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -148,7 +150,7 @@
 }
 .context-toggle[aria-pressed="true"] {
   background: var(--selected);
-  color: var(--green);
+  color: var(--ink);
 }
 .thread-scroll {
   flex: 1;
@@ -177,7 +179,7 @@
   align-self: center;
   font-size: 11px;
   font-weight: 500;
-  color: #637169;
+  color: var(--muted);
   margin-block: 4px 1px;
 }
 .thread-message {
@@ -245,7 +247,7 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  color: #616f65;
+  color: var(--muted);
   cursor: pointer;
   list-style: none;
 }
@@ -269,7 +271,7 @@
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 8px;
-  box-shadow: 0 4px 14px #22332216;
+  box-shadow: 0 4px 14px #232d3f16;
   font-size: 11px;
   overflow-wrap: anywhere;
 }
@@ -290,8 +292,8 @@
   padding: 10px 13px;
 }
 .outgoing .thread-bubble {
-  background: #e5efe7;
-  border-color: #dae7dd;
+  background: #eceef3;
+  border-color: #d8dce3;
   border-radius: 15px 4px 15px 15px;
 }
 .mail-body {
@@ -315,10 +317,10 @@
 .next-action {
   padding: 10px 13px;
   border-radius: 9px;
-  background: #edf2ed;
+  background: var(--soft);
 }
 .next-action-line > p {
-  color: var(--green);
+  color: var(--ink);
   font-size: 11px;
 }
 .next-action-line h3 {
@@ -328,7 +330,7 @@
 }
 .next-action-description {
   margin-top: 4px;
-  color: #637169;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.45;
 }
@@ -386,7 +388,7 @@
   width: 25px;
 }
 .composer-tools .button {
-  color: #758176;
+  color: var(--muted);
   font-size: 12px;
   padding: 6px 7px;
   gap: 8px;
@@ -396,7 +398,7 @@
   justify-content: space-between;
 }
 .conversation-context {
-  background: #fafbf8;
+  background: #fff;
   border-left: 1px solid var(--line);
   display: flex;
   flex-direction: column;
@@ -449,7 +451,7 @@
   margin-bottom: 8px;
 }
 .related-context > p:last-child {
-  color: #768176;
+  color: var(--muted);
   line-height: 1.6;
 }
 .notes-section {
@@ -471,13 +473,13 @@
   font-size: 13px;
 }
 .add-note {
-  color: #788479;
+  color: var(--muted);
   padding: 0;
   margin-top: 16px;
   font-size: 12px;
 }
 .add-note:hover {
-  color: var(--green);
+  color: var(--ink);
 }
 .notes-section form {
   margin-top: 12px;
@@ -519,7 +521,7 @@
   padding: 0;
 }
 .section-toggle svg {
-  color: #788479;
+  color: var(--muted);
 }
 .no-files {
   margin: 23px 0 13px;
@@ -574,7 +576,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
-  color: var(--green);
+  color: var(--ink);
 }
 .chat-start > svg {
   margin: 0 auto 15px;
@@ -590,14 +592,14 @@
 }
 .chat-message small {
   font-weight: 600;
-  color: var(--green);
+  color: var(--ink);
 }
 .chat-message p {
   margin-top: 6px;
   white-space: pre-wrap;
 }
 .chat-message.you {
-  background: #edf1e9;
+  background: var(--soft);
   border-radius: 6px;
 }
 .chat-input {

@@ -178,6 +178,9 @@ importers:
       '@fontsource/inter':
         specifier: ^5.2.8
         version: 5.3.0
+      '@fontsource/scheherazade-new':
+        specifier: ^5.3.0
+        version: 5.3.0
       dompurify:
         specifier: ^3.5.0
         version: 3.5.0
@@ -555,6 +558,9 @@ packages:
 
   '@fontsource/inter@5.3.0':
     resolution: {integrity: sha512-RofMylZmjlJEfELXeNHFWBRcSs75rGU/6bV2S2jfnvv/3rPXPGe0LgUJTklcHZ9lM4OZmAVFhcJPnACfb91A3g==}
+
+  '@fontsource/scheherazade-new@5.3.0':
+    resolution: {integrity: sha512-ITPWHoj0LLfikl6X4XS4nEQpP9p6iByRoUypqlAyO4NvgLbYpHTVdo7K199Alc+Uhm3xAnYtXvqRcuVAz2zBBw==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -1684,6 +1690,8 @@ snapshots:
     optional: true
 
   '@fontsource/inter@5.3.0': {}
+
+  '@fontsource/scheherazade-new@5.3.0': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

@@ -49,7 +49,7 @@ export default function App() {
       <Overview />
     );
   return (
-    <div className={`app ${page === 'conversations' ? 'conversation-app' : ''}`}>
+    <div data-page={page} className={`app ${page === 'conversations' ? 'conversation-app' : ''}`}>
       <Sidebar onSearch={() => setSearch(true)} onAccount={() => setAccount(true)} />
       {loading && !data ? (
         <div className="app-loading">

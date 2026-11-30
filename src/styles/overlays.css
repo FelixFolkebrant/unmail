@@ -11,7 +11,7 @@
   border: 1px solid var(--line);
   background: #fff;
   border-radius: 10px;
-  box-shadow: 0 8px 35px #20382414;
+  box-shadow: 0 8px 35px #232d3f14;
   padding: 5px;
   color: var(--text);
 }
@@ -72,7 +72,7 @@
 .filter-form .inline-label input {
   width: 14px;
   height: 14px;
-  accent-color: var(--green);
+  accent-color: var(--ink);
 }
 .modal {
   border: 1px solid var(--line);
@@ -81,11 +81,11 @@
   width: min(500px, calc(100vw - 32px));
   max-height: 85dvh;
   color: var(--text);
-  box-shadow: 0 25px 100px #1c34272a;
+  box-shadow: 0 25px 100px #232d3f2a;
   overflow: auto;
 }
 .modal::backdrop {
-  background: #192a2045;
+  background: #171d2d58;
   backdrop-filter: blur(3px);
 }
 .modal-title {
@@ -141,7 +141,7 @@
   border-bottom: 1px solid var(--line);
 }
 .merge-option input {
-  accent-color: var(--green);
+  accent-color: var(--ink);
 }
 .merge-option strong {
   font-size: 12px;
@@ -216,8 +216,8 @@
   border-radius: 8px;
 }
 .account-option.selected {
-  background: #f1f5ef;
-  border-color: #e3eae0;
+  background: var(--soft);
+  border-color: var(--line);
 }
 .account-option > button:first-child {
   flex: 1;
@@ -245,14 +245,14 @@
 }
 .account-option > button:first-child > svg {
   margin-left: auto;
-  color: var(--green);
+  color: var(--ink);
 }
 .demo-badge {
   display: inline-flex;
   margin-left: 8px;
   padding: 2px 5px;
-  border: 1px solid #d4dfd1;
-  color: var(--green);
+  border: 1px solid var(--line);
+  color: var(--ink);
   border-radius: 4px;
   font-size: 9px;
   vertical-align: middle;
@@ -268,7 +268,7 @@
 }
 .configuration-note code {
   font-size: 11px;
-  color: var(--green);
+  color: var(--ink);
 }
 .search-modal {
   width: min(640px, calc(100vw - 32px));
@@ -335,7 +335,7 @@
   display: flex;
   align-items: center;
   gap: 18px;
-  box-shadow: 0 8px 30px #1b34271c;
+  box-shadow: 0 8px 30px #232d3f1c;
   font-size: 13px;
 }
 .toast.error {
@@ -345,7 +345,7 @@
   line-height: 1.6;
 }
 .toast > button:not(.icon-button) {
-  color: var(--green);
+  color: var(--ink);
   font-weight: 600;
   padding: 5px;
 }
@@ -363,4 +363,8 @@
 .app-error h2 {
   font-size: 21px;
   color: var(--text);
+}
+.modal-title h2 {
+  color: var(--ink);
+  font: 400 32px / 1.2 var(--display);
 }

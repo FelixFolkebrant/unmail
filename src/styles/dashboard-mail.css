@@ -1,44 +1,208 @@
 /* Overview and all mail */
-.overview-workspace {
-  gap: 20px;
-}
 .overview-workspace .view-header {
-  min-height: 96px;
-  display: flex;
-  flex-direction: column;
   justify-content: center;
   padding-bottom: 20px;
 }
 .overview-date {
-  color: var(--muted);
   font-size: 12px;
-  margin-top: 10px;
+  margin-top: 5px;
 }
-.overview-grid {
+.overview-layout {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
-  padding-bottom: 1px;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 22px 32px;
+  padding: 10px 0;
 }
-.overview-card {
-  padding: 21px 23px 13px;
+.overview-section-title {
+  margin-bottom: 12px;
 }
-.overview-card-heading {
+.overview-section-title button {
   width: 100%;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 0 0 16px;
-  color: var(--green);
+  gap: 9px;
+  text-align: left;
+  font: 400 34px / 1.25 var(--display);
+  letter-spacing: -0.8px;
+  color: var(--ink);
+  padding: 0;
 }
-.overview-card-heading > div {
+.overview-section-title small {
+  font:
+    500 12px / 1 Inter,
+    sans-serif;
+  letter-spacing: normal;
+  color: var(--muted);
+}
+.overview-section-title svg {
+  margin-left: auto;
+}
+.overview-layout strong {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.overview-layout small:not(.attention-text) {
+  color: var(--muted);
+}
+.overview-layout :is(button, span, strong, small, p) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.agenda {
+  padding: 10px 16px 0;
+}
+.agenda-row {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+}
+.agenda-row .checkbox {
+  margin: 0;
+}
+.agenda-row button,
+.correspondent {
+  display: flex;
+  gap: 14px;
+  width: 100%;
+  align-items: center;
+  text-align: left;
+}
+.agenda-row button {
+  justify-content: space-between;
+  padding: 13px 0;
+}
+.agenda-row button > small,
+.correspondent > small {
+  flex-shrink: 0;
+}
+.agenda-row button span,
+.correspondent > span:nth-child(2) {
+  display: grid;
+  gap: 4px;
+}
+.correspondence {
+  padding: 10px 23px 15px;
+  background: #f6f6f7;
+  border-radius: 12px;
+}
+.correspondent {
+  padding: 13px 0;
+}
+.correspondent + .correspondent {
+  border-top: 1px solid var(--line);
+}
+.correspondent > small {
+  margin-left: auto;
+  padding: 4px 8px;
+  border: 1px solid #d9dbe0;
+  border-radius: 12px;
+}
+.correspondent .sender-avatar {
+  width: 34px;
+  height: 34px;
+}
+.digest-strip {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(155px, 1fr) 4fr;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.digest-cover {
+  border-radius: 5px 0 0 5px;
+  --crop-size: cover;
+}
+.digest-cover .overview-section-title {
+  height: 100%;
+  margin: 0;
+}
+.digest-cover button {
+  height: 100%;
+  align-items: flex-end;
+  padding: 18px;
+  color: white;
+}
+.digest-cover small,
+.digest-cover svg {
+  align-self: flex-end;
+  margin-bottom: 10px;
+}
+.overview-layout .digest-cover small {
+  color: white;
+}
+.digest-stories,
+.deliveries {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.digest-stories > button {
+  padding: 22px;
+  text-align: left;
+}
+.digest-stories > button + button {
+  border-left: 1px solid var(--line);
+}
+.digest-stories strong {
+  display: block;
+  margin: 5px 0;
+  font-size: 17px;
+}
+.digest-stories p {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.delivery-register {
+  grid-column: 1 / -1;
+  padding: 0 16px;
+}
+.deliveries {
+  gap: 24px;
+}
+.deliveries button {
+  padding: 12px 0;
+  text-align: left;
+  display: grid;
+  align-content: start;
+  gap: 5px;
+}
+.deliveries small {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 7px;
 }
-.overview-card-heading h2 {
-  font-size: 18px;
-  color: var(--text);
+.deliveries button > span:last-child {
+  color: var(--ink);
+  font-size: 12px;
+}
+.stage-track {
+  display: flex;
+  gap: 4px;
+  margin: 9px 0 3px;
+}
+.stage-track i {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.stage-track .reached {
+  background: #697389;
+}
+.overview-layout button:hover strong,
+.overview-section-title button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.quiet-empty {
+  padding: 16px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.digest-stories .quiet-empty {
+  padding: 24px;
 }
 .count-badge {
   display: inline-flex;
@@ -49,50 +213,12 @@
   padding: 0 6px;
   font-size: 12px;
   background: var(--soft);
-  color: var(--green);
+  color: var(--ink);
   border-radius: 6px;
 }
 .count-badge.attention {
   color: var(--amber);
   background: var(--amber-bg);
-}
-.overview-item {
-  padding: 16px 0;
-  width: 100%;
-  border-top: 1px solid var(--line);
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 18px;
-  text-align: left;
-  min-height: 75px;
-}
-.overview-item:hover strong {
-  color: var(--green);
-}
-.overview-item strong {
-  font-size: 14px;
-  font-weight: 500;
-}
-.overview-item p {
-  font-size: 12px;
-  color: var(--muted);
-  margin-top: 7px;
-}
-.overview-item > span {
-  color: var(--muted);
-  font-size: 11px;
-  white-space: nowrap;
-  margin-top: 2px;
-}
-.overview-view-all {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 11px 0 3px;
-  color: var(--green);
-  font-size: 12px;
 }
 .uncertain-panel {
   padding: 20px 23px;
@@ -147,7 +273,7 @@
   display: flex;
   align-items: center;
   gap: 15px;
-  padding: 16px 0 8px;
+  padding: 0 12px;
 }
 .mail-filters > select {
   font-size: 12px;
@@ -207,7 +333,7 @@
   font-size: 12px;
 }
 .mail-list tr:hover td {
-  background: #f7f9f6;
+  background: var(--soft);
 }
 .mail-list td:last-child {
   text-align: right;
@@ -261,8 +387,8 @@
   max-width: 145px;
   min-width: 113px;
   padding: 6px 7px;
-  background: #edf2ed;
-  color: var(--green);
+  background: var(--soft);
+  color: var(--ink);
   cursor: pointer;
 }
 .category-select.category-tasks {
@@ -328,8 +454,4 @@
 .settings-panel .reset-mailbox {
   margin-top: 14px;
   color: #a5523c;
-}
-
-.overview-item > .attention-text {
-  color: var(--amber);
 }

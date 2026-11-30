@@ -60,6 +60,31 @@ test('reference screens render on desktop and mobile without horizontal overflow
   expect(errors).toEqual([]);
 });
 
+test('overview actions open the selected case and both digest toolbars stay in sync', async ({ page }) => {
+  await page.goto('/#overview');
+  const task = page.getByRole('checkbox', { name: 'Complete Update your payment method', exact: true });
+  await task.focus();
+  await task.press('Space');
+  await expect(task).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(task).toHaveCount(1);
+
+  await page.getByRole('button', { name: /GitHub 4 pull requests merged/ }).click();
+  await expect(page).toHaveURL(/#updates\/github$/);
+  const header = page.locator('.view-header');
+  const list = page.locator('.updates-list');
+  await list.getByRole('combobox', { name: 'Sort items' }).selectOption('name');
+  await expect(header.getByRole('combobox', { name: 'Sort items' })).toHaveValue('name');
+  await header.getByRole('button', { name: 'Filter items' }).click();
+  await header.getByPlaceholder('Filter items…').fill('receipts');
+  await page.keyboard.press('Escape');
+  await expect(list.locator('.update-row')).toHaveCount(1);
+  await list.getByRole('button', { name: 'Filter items' }).click();
+  await expect(list.getByPlaceholder('Filter items…')).toHaveValue('receipts');
+  await list.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(list.locator('.update-row')).toHaveCount(4);
+});
+
 test('tasks complete, undo, snooze, persist, and unsnooze', async ({ page }) => {
   await page.goto('/#tasks/payment');
   await page.getByRole('button', { name: 'Mark complete', exact: true }).click();
@@ -87,13 +112,15 @@ test('tasks complete, undo, snooze, persist, and unsnooze', async ({ page }) => 
 
 test('updates require explicit acknowledgement and remain accessible in Seen', async ({ page }) => {
   await page.goto('/#updates/github');
-  await expect(page.getByRole('button', { name: 'Mark group seen', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Mark group seen', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'Mark 4 pull requests merged seen', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Mark 4 pull requests merged seen', exact: true }).click();
   await page.getByRole('tab', { name: 'Seen', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: '4 pull requests merged', exact: true, level: 2 }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Mark group unseen', exact: true }).click();
+  await page.getByRole('button', { name: 'Mark 4 pull requests merged unseen', exact: true }).click();
 });
 
 test('sender photos appear across mail views with initials for missing or broken photos', async ({
@@ -130,7 +157,7 @@ test('sender photos appear across mail views with initials for missing or broken
   await failedPhoto;
   await expect(page.locator('.update-row.selected .sender-avatar')).toHaveText('G');
   await expect(page.locator('.update-row.selected .sender-avatar img')).toHaveCount(0);
-  await expect(page.locator('.update-events .sender-avatar').first()).toHaveText('G');
+  await expect(page.locator('.update-events article').first()).toContainText('From GitHub');
 });
 
 test('HTML updates isolate sender formatting and load HTTPS images automatically', async ({ page }) => {
