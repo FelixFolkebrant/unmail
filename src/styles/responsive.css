@@ -1,0 +1,519 @@
+@media (min-width: 1650px) {
+  .conversations-workspace.with-context {
+    grid-template-columns: 320px minmax(0, 1fr) 290px;
+  }
+  .task-row-main {
+    min-height: 101px;
+    padding-top: 15px;
+  }
+  .checkbox {
+    margin-top: 22px;
+  }
+}
+@media (max-width: 1250px) {
+  .conversations-workspace.with-context,
+  .conversations-workspace {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+  .conversation-context {
+    position: fixed;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 280px;
+    z-index: 35;
+    box-shadow: -10px 0 40px #22332216;
+  }
+  .context-tabs {
+    position: relative;
+    padding-right: 40px;
+  }
+  .context-close {
+    position: absolute;
+    right: 4px;
+    top: 31px;
+    display: flex;
+  }
+  .conversations-workspace.with-context .conversation-context {
+    display: none;
+  }
+  .conversations-workspace.with-context:has(.context-toggle[aria-pressed="true"]) .conversation-context {
+    display: flex;
+  }
+  .split-layout {
+    grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+  }
+  .task-meta small {
+    padding-right: 0;
+  }
+  .update-row-body .row-between small {
+    padding-right: 0;
+    font-size: 10px;
+  }
+  .update-row-body .row-between {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .header-tools {
+    gap: 24px;
+  }
+  .detail-panel {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}
+@media (max-width: 900px) {
+  .split-layout {
+    grid-template-columns: minmax(0, 1.1fr) minmax(290px, 1fr);
+  }
+  .workspace {
+    padding: 16px 12px;
+    gap: 12px;
+  }
+  .panel {
+    border-radius: 14px;
+  }
+  .list-panel {
+    padding: 10px 7px;
+  }
+  .task-row {
+    padding-left: 9px;
+    padding-right: 10px;
+    gap: 9px;
+  }
+  .task-row-main h3,
+  .tracking-row h3 {
+    font-size: 13px;
+  }
+  .task-row-main > p {
+    font-size: 12px;
+  }
+  .task-meta {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .task-meta small {
+    font-size: 10px;
+  }
+  .task-group + .task-group {
+    margin-top: 22px;
+  }
+  .group-heading {
+    margin-left: 9px;
+    margin-right: 9px;
+  }
+  .group-heading > span {
+    padding: 0;
+  }
+  .tracking-row {
+    padding-right: 10px;
+    padding-left: 9px;
+    gap: 9px;
+  }
+  .tracking-icon {
+    width: 28px;
+    height: 28px;
+  }
+  .tracking-row-body > .row-between {
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .tracking-row-body > p {
+    font-size: 12px;
+  }
+  .tracking-row-body .stages {
+    gap: 4px;
+  }
+  .tracking-row-body .stages > span {
+    font-size: 10px;
+    padding: 6px;
+  }
+  .detail-panel {
+    padding: 15px 17px 24px;
+  }
+  .detail-panel > h2 {
+    font-size: 23px;
+  }
+  .detail-text {
+    font-size: 14px;
+  }
+  .detail-from {
+    font-size: 11px;
+    margin-top: 30px;
+  }
+  .latest-email > p {
+    font-size: 13px;
+  }
+  .latest-email .row-between {
+    flex-wrap: wrap;
+  }
+  .detail-buttons {
+    margin-top: 35px;
+  }
+  .button-pair {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .button-pair > .button {
+    font-size: 12px;
+    padding: 9px;
+  }
+  .update-row {
+    gap: 10px;
+    padding-right: 12px;
+  }
+  .update-row-body h3 {
+    font-size: 15px;
+  }
+  .update-row-body > p {
+    font-size: 12px;
+  }
+  .updates-list > .group-heading {
+    flex-wrap: wrap;
+  }
+  .updates-list .group-heading .button {
+    font-size: 11px;
+    padding: 6px 9px;
+  }
+  .update-events article {
+    gap: 9px;
+  }
+  .update-events h3 {
+    font-size: 13px;
+  }
+  .overview-grid {
+    gap: 14px;
+  }
+  .overview-card {
+    padding: 18px;
+  }
+  .overview-item {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .uncertain-row {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .conversations-workspace.with-context,
+  .conversations-workspace {
+    grid-template-columns: 250px minmax(0, 1fr);
+  }
+  .conversation-list > header {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+  .conversation-list h1 {
+    font-size: 19px;
+  }
+  .conversation-list .tabs {
+    gap: 20px;
+  }
+  .conversation-list .tabs button {
+    font-size: 11px;
+  }
+  .composer-toolbar {
+    flex-wrap: wrap;
+  }
+  .composer-toolbar > .button {
+    margin-left: auto;
+  }
+  .mail-list th:first-child {
+    width: 23%;
+  }
+  .mail-list th:nth-child(3) {
+    width: 125px;
+  }
+  .mail-list th:last-child {
+    width: 68px;
+  }
+  .mail-list {
+    padding: 0 12px 12px;
+  }
+  .category-select {
+    min-width: 105px;
+    max-width: 112px;
+    font-size: 10px;
+  }
+}
+@media (max-width: 680px) {
+  .app {
+    grid-template-columns: 54px minmax(0, 1fr);
+  }
+  .sidebar {
+    padding: 20px 5px;
+  }
+  .sidebar nav {
+    gap: 11px;
+  }
+  .nav-item {
+    width: 40px;
+    gap: 4px;
+  }
+  .nav-item svg {
+    width: 19px;
+  }
+  .nav-search {
+    margin: 24px 0;
+    width: 40px;
+  }
+  .sidebar-bottom {
+    gap: 18px;
+  }
+  .workspace {
+    padding: 12px 9px;
+  }
+  .view-header {
+    padding: 17px 16px 5px;
+    min-height: 100px;
+  }
+  .header-tools {
+    gap: 5px;
+  }
+  .sort-select {
+    font-size: 10px;
+  }
+  .sort-select select {
+    max-width: 111px;
+  }
+  .header-top h1 {
+    font-size: 20px;
+  }
+  .view-header .tabs {
+    gap: 34px;
+  }
+  .split-layout {
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+    flex: none;
+  }
+  .list-panel {
+    overflow: visible;
+    min-height: unset;
+  }
+  .detail-panel {
+    overflow: visible;
+  }
+  .task-row-main {
+    padding-top: 14px;
+    padding-bottom: 14px;
+    min-height: 100px;
+  }
+  .task-row-main h3 {
+    font-size: 14px;
+  }
+  .task-meta {
+    flex-wrap: nowrap;
+  }
+  .task-meta small {
+    font-size: 10px;
+  }
+  .checkbox {
+    margin-top: 18px;
+  }
+  .task-group + .task-group {
+    margin-top: 25px;
+  }
+  .group-heading {
+    margin-top: 10px;
+  }
+  .update-row-body .row-between {
+    font-size: 11px;
+  }
+  .tracking-row {
+    gap: 12px;
+  }
+  .tracking-row-body {
+    padding-top: 17px;
+  }
+  .tracking-row h3 {
+    font-size: 14px;
+  }
+  .tracking-row-body > .row-between {
+    font-size: 12px;
+  }
+  .tracking-row-body .stages > span {
+    font-size: 11px;
+  }
+  .detail-panel > h2 {
+    font-size: 25px;
+    max-width: none;
+    margin-top: 13px;
+  }
+  .detail-buttons {
+    margin-top: 35px;
+  }
+  .detail-from {
+    margin-top: 26px;
+  }
+  .overview-grid {
+    grid-template-columns: 1fr;
+  }
+  .overview-item {
+    flex-wrap: nowrap;
+  }
+  .overview-card {
+    padding: 20px;
+  }
+  .overview-card-heading h2 {
+    font-size: 17px;
+  }
+  .uncertain-panel {
+    padding: 18px;
+  }
+  .uncertain-row {
+    gap: 17px;
+  }
+  .uncertain-controls {
+    width: 100%;
+  }
+  .uncertain-controls select {
+    min-width: 0;
+    flex: 1;
+  }
+  .overview-workspace .view-header {
+    min-height: 100px;
+  }
+  .conversations-workspace.with-context,
+  .conversations-workspace {
+    display: flex;
+  }
+  .conversation-list {
+    flex: 1;
+    border-right: 0;
+  }
+  .conversation-thread {
+    display: none;
+  }
+  .thread-selected .conversation-list {
+    display: none;
+  }
+  .thread-selected .conversation-thread {
+    --thread-gutter: 12px;
+    display: flex;
+    flex: 1;
+  }
+  .thread-header {
+    padding: 11px 8px;
+    gap: 5px;
+  }
+  .thread-back {
+    display: inline-flex;
+    width: 27px;
+  }
+  .thread-heading h1 {
+    font-size: 16px;
+  }
+  .thread-actions {
+    gap: 0;
+  }
+  .thread-actions .icon-button,
+  .thread-actions .thread-done {
+    width: 28px;
+    justify-content: center;
+    padding: 4px;
+  }
+  .thread-done span {
+    display: none;
+  }
+  .thread-message,
+  .thread-message:has(.formatted) {
+    max-width: 96%;
+  }
+  .message-avatar {
+    width: 25px;
+    height: 25px;
+  }
+  .thread-bubble {
+    padding: 9px 10px;
+  }
+  .conversation-list > header {
+    padding-top: 27px;
+  }
+  .conversation-list h1 {
+    font-size: 21px;
+  }
+  .conversation-list .tabs {
+    gap: 34px;
+    margin-top: 20px;
+  }
+  .conversation-row {
+    padding: 15px 12px;
+  }
+  .conversation-row strong,
+  .conversation-row h3 {
+    font-size: 14px;
+  }
+  .conversation-context {
+    width: min(300px, calc(100vw - 54px));
+  }
+  .reply-heading {
+    font-size: 11px;
+  }
+  .composer-tools .button span {
+    font-size: 11px;
+  }
+  .composer-toolbar > .button {
+    min-width: 140px;
+    font-size: 12px;
+  }
+  .mail-filters {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .mail-search {
+    flex: 1 0 100%;
+  }
+  .mail-filters select {
+    width: 100%;
+    padding: 8px;
+  }
+  .mail-list {
+    overflow-x: auto;
+  }
+  .mail-list table {
+    min-width: 590px;
+  }
+  .modal {
+    padding: 20px;
+  }
+  .snooze-options {
+    flex-direction: column;
+  }
+  .toast-stack {
+    bottom: 15px;
+    right: 15px;
+  }
+  .toast {
+    font-size: 12px;
+    gap: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto;
+  }
+  .spin {
+    animation: none;
+  }
+  .button {
+    transition: none;
+  }
+}
+
+@media (max-width: 680px) {
+  .conversation-row {
+    min-height: 102px;
+  }
+}
+@media (max-width: 680px) {
+  .tracking-workspace .view-header .tabs {
+    gap: 22px;
+  }
+  .tracking-workspace .view-header .tabs button {
+    font-size: 12px;
+  }
+}

@@ -1,0 +1,260 @@
+import { compile } from 'html-to-text';
+import { categories, type Mail } from '../../shared/types.ts';
+import { config, requireCredentials } from '../config.ts';
+import type { Store, Tokens } from '../store.ts';
+import { ProviderError, requestJson } from './http.ts';
+
+export interface GmailPayload {
+  mimeType?: string;
+  filename?: string;
+  headers?: { name: string; value: string }[];
+  body?: { data?: string; attachmentId?: string; size?: number };
+  parts?: GmailPayload[];
+}
+export interface GmailMessage {
+  id: string;
+  threadId: string;
+  snippet: string;
+  internalDate: string;
+  labelIds?: string[];
+  payload: GmailPayload;
+}
+export interface GmailHistory {
+  historyId: string;
+  nextPageToken?: string;
+  history?: { messagesAdded?: { message: { id: string; threadId: string; labelIds?: string[] } }[] }[];
+}
+export class Gmail {
+  private refreshes = new Map<string, Promise<Tokens>>();
+  constructor(private store: Store) {}
+  async token(accountId: string) {
+    requireCredentials('google');
+    const tokens = this.store.tokens(accountId);
+    if (tokens.expires_at > Date.now() + 60_000) return tokens.access_token;
+    let pending = this.refreshes.get(accountId);
+    if (!pending) {
+      pending = requestJson<{ access_token: string; expires_in: number }>(
+        'https://oauth2.googleapis.com/token',
+        {
+          method: 'POST',
+          body: new URLSearchParams({
+            grant_type: 'refresh_token',
+            refresh_token: tokens.refresh_token,
+            client_id: config.googleId,
+            client_secret: config.googleSecret,
+          }),
+        },
+      )
+        .then((result) => {
+          const next = {
+            ...tokens,
+            access_token: result.access_token,
+            expires_at: Date.now() + result.expires_in * 1000,
+          };
+          const account = this.store.account(accountId);
+          if (!account) throw new Error('Account disconnected.');
+          const current = this.store.tokens(accountId);
+          if (current.access_token !== tokens.access_token) return current;
+          this.store.saveAccount(account, next);
+          return next;
+        })
+        .finally(() => this.refreshes.delete(accountId));
+      this.refreshes.set(accountId, pending);
+    }
+    return (await pending).access_token;
+  }
+  async call<T>(accountId: string, path: string, body?: unknown, method?: string) {
+    return requestJson<T>(`https://gmail.googleapis.com/gmail/v1/users/me/${path}`, {
+      method: method || (body ? 'POST' : 'GET'),
+      headers: { Authorization: `Bearer ${await this.token(accountId)}`, 'Content-Type': 'application/json' },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+  }
+  message(accountId: string, id: string) {
+    return this.call<GmailMessage>(accountId, `messages/${encodeURIComponent(id)}?format=full`);
+  }
+  async messageHtml(accountId: string, id: string) {
+    const raw = await this.message(accountId, id);
+    const [part] = messageBodyParts(raw.payload, 'text/html');
+    if (!part) return '';
+    if (part.body?.data) return decodeBody(part, part.body.data).trim();
+    const attachmentId = part.body?.attachmentId;
+    if (!attachmentId) return '';
+    const attachment = await this.call<{ data: string }>(
+      accountId,
+      `messages/${encodeURIComponent(id)}/attachments/${encodeURIComponent(attachmentId)}`,
+    );
+    return decodeBody(part, attachment.data).trim();
+  }
+  async labels(accountId: string) {
+    return (await this.call<{ labels: { id: string; name: string }[] }>(accountId, 'labels')).labels;
+  }
+  async applyCategory(accountId: string, messages: Mail[], category: string, uncertain = false) {
+    if (!messages.length) return;
+    const labels = await this.labels(accountId);
+    const name = uncertain ? 'Unmail/Review' : `Unmail/${category[0].toUpperCase()}${category.slice(1)}`;
+    let label = labels.find((l) => l.name === name);
+    if (!label)
+      label = await this.call(accountId, 'labels', {
+        name,
+        labelListVisibility: 'labelShow',
+        messageListVisibility: 'show',
+      });
+    const managed = new Set([
+      'Unmail/Review',
+      ...categories.map((c) => `Unmail/${c[0].toUpperCase()}${c.slice(1)}`),
+    ]);
+    const removeLabelIds = labels.filter((l) => managed.has(l.name) && l.id !== label?.id).map((l) => l.id);
+    // Preserve existing archives and Sent. Only restore mail this app archived.
+    const archive = category === 'unimportant' && !uncertain;
+    if (archive) {
+      removeLabelIds.push('INBOX');
+      // Persist archive intent before the network call, including ambiguous timeouts.
+      for (const message of messages)
+        if (message.inInbox) this.store.saveMessage({ ...message, archivedByUnmail: true });
+    }
+    if (!label) throw new Error('Gmail label could not be created.');
+    const addLabelIds = [label.id];
+    await this.call(accountId, 'messages/batchModify', {
+      ids: messages.map((m) => m.id),
+      addLabelIds,
+      removeLabelIds,
+    });
+    const restoreIds = messages.filter((m) => m.archivedByUnmail && !archive).map((m) => m.id);
+    if (restoreIds.length)
+      await this.call(accountId, 'messages/batchModify', {
+        ids: restoreIds,
+        addLabelIds: ['INBOX'],
+        removeLabelIds: [],
+      });
+    for (const message of messages) {
+      const restore = restoreIds.includes(message.id);
+      this.store.saveMessage({
+        ...message,
+        inInbox: archive ? false : restore || message.inInbox,
+        archivedByUnmail: archive ? message.archivedByUnmail || message.inInbox : false,
+        labels: [
+          ...new Set([
+            ...message.labels.filter((id) => !removeLabelIds.includes(id)),
+            ...addLabelIds,
+            ...(restore ? ['INBOX'] : []),
+          ]),
+        ],
+      });
+    }
+  }
+
+  async createDraft(accountId: string, mail: Mail, text: string, existingId?: string) {
+    // No send endpoint is exposed by this application.
+    const clean = (s: string) => s.replace(/[\r\n]/g, ' ');
+    const subject = /^re:/i.test(mail.subject) ? mail.subject : `Re: ${mail.subject}`;
+    const raw = [
+      `To: ${clean(mail.fromEmail)}`,
+      `Subject: =?UTF-8?B?${Buffer.from(subject).toString('base64')}?=`,
+      'MIME-Version: 1.0',
+      'Content-Type: text/plain; charset=UTF-8',
+      'Content-Transfer-Encoding: base64',
+      ...(mail.messageId
+        ? [`In-Reply-To: ${clean(mail.messageId)}`, `References: ${clean(mail.messageId)}`]
+        : []),
+      '',
+      Buffer.from(text).toString('base64'),
+    ].join('\r\n');
+    const body = { message: { threadId: mail.threadId, raw: Buffer.from(raw).toString('base64url') } };
+    if (existingId) {
+      try {
+        return await this.call<{ id: string }>(
+          accountId,
+          `drafts/${encodeURIComponent(existingId)}`,
+          body,
+          'PUT',
+        );
+      } catch (error) {
+        if (!(error instanceof ProviderError) || error.status !== 404) throw error;
+      }
+    }
+    return this.call<{ id: string }>(accountId, 'drafts', body);
+  }
+}
+const header = (payload: GmailPayload, name: string) =>
+  payload.headers?.find((h) => h.name.toLowerCase() === name)?.value || '';
+
+function decodeBody(part: GmailPayload, data: string) {
+  const bytes = Buffer.from(data, 'base64url');
+  const charset = header(part, 'content-type').match(/;\s*charset\s*=\s*"?([^";\s]+)/i)?.[1];
+  if (charset) {
+    try {
+      return new TextDecoder(charset).decode(bytes);
+    } catch {
+      // Fall back to UTF-8 when the MIME charset is unknown.
+    }
+  }
+  return bytes.toString('utf8');
+}
+
+function messageBodyParts(payload: GmailPayload, type: string): GmailPayload[] {
+  const mimeType = payload.mimeType?.toLowerCase();
+  if (payload.filename || /^\s*attachment\b/i.test(header(payload, 'content-disposition'))) return [];
+  if (mimeType === type && (payload.body?.data || payload.body?.attachmentId)) return [payload];
+  if (mimeType === 'message/rfc822') return [];
+  const parts = payload.parts || [];
+  if (mimeType === 'multipart/related') {
+    const start = header(payload, 'content-type').match(/;\s*start\s*=\s*"?([^";\s]+)/i)?.[1];
+    const root = (start && parts.find((part) => header(part, 'content-id').trim() === start)) || parts[0];
+    return root ? messageBodyParts(root, type) : [];
+  }
+  const bodies = parts.map((part) => messageBodyParts(part, type)).filter((body) => body.length);
+  return mimeType === 'multipart/alternative' ? bodies.at(-1) || [] : bodies.flat();
+}
+
+const toText = compile({
+  wordwrap: false,
+  selectors: ['style', 'script', 'head', 'img'].map((selector) => ({ selector, format: 'skip' })),
+});
+function attachmentParts(payload: GmailPayload): GmailPayload[] {
+  return [...(payload.filename ? [payload] : []), ...(payload.parts || []).flatMap(attachmentParts)];
+}
+export function parseGmailMessage(
+  raw: GmailMessage,
+  accountId: string,
+  accountEmail: string,
+): Mail & { htmlBody?: string } {
+  const fromHeader = header(raw.payload, 'from');
+  const fromEmail = fromHeader.match(/<([^>]+)>/)?.[1] || fromHeader.trim();
+  const from =
+    fromHeader
+      .replace(/<[^>]+>/, '')
+      .replace(/^"|"$/g, '')
+      .trim() || fromEmail;
+  const plain = messageBodyParts(raw.payload, 'text/plain')
+    .map((part) => (part.body?.data ? decodeBody(part, part.body.data) : ''))
+    .join('\n');
+  const [htmlPart] = messageBodyParts(raw.payload, 'text/html');
+  const htmlBody = htmlPart?.body?.data ? decodeBody(htmlPart, htmlPart.body.data).trim() : undefined;
+  return {
+    id: raw.id,
+    accountId,
+    threadId: raw.threadId,
+    subject: header(raw.payload, 'subject'),
+    from,
+    fromEmail,
+    to: header(raw.payload, 'to'),
+    body: plain.trim() ? plain : (htmlBody && toText(htmlBody)) || raw.snippet,
+    bodyFormat: htmlBody || htmlPart?.body?.attachmentId ? 'html' : 'text',
+    htmlBody,
+    snippet: raw.snippet,
+    receivedAt: new Date(Number(raw.internalDate)).toISOString(),
+    outgoing:
+      fromEmail.toLowerCase() === accountEmail.toLowerCase() || Boolean(raw.labelIds?.includes('SENT')),
+    inInbox: Boolean(raw.labelIds?.includes('INBOX')),
+    labels: raw.labelIds || [],
+    messageId: header(raw.payload, 'message-id'),
+    attachments: attachmentParts(raw.payload).map((part, i) => ({
+      id: `${raw.id}-${i}`,
+      name: part.filename || 'Attachment',
+      size: part.body?.size || 0,
+      mimeType: part.mimeType || 'application/octet-stream',
+      gmailAttachmentId: part.body?.attachmentId,
+    })),
+  };
+}

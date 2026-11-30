@@ -1,0 +1,10 @@
+node_modules/
+dist/
+data/
+.env
+.env.*
+!.env.example
+client_secret_*.json
+test-results/
+playwright-report/
+.DS_Store
