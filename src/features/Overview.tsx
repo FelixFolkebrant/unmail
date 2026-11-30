@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight, Package } from 'lucide-react';
+import { ArrowUpRight, Package } from 'lucide-react';
 import { useState } from 'react';
 import {
   type Case,
@@ -100,15 +100,6 @@ export function Overview() {
       <ViewHeader title="Overview">
         <p className="overview-date">{todayLabel()}</p>
       </ViewHeader>
-      {data?.account.syncError && (
-        <div className="sync-error">
-          <span>{data.account.syncError}</span>
-          <Button variant="ghost" onClick={() => navigate('mail')}>
-            Review mail
-            <ArrowRight size={15} />
-          </Button>
-        </div>
-      )}
       <div className="overview-layout">
         <section className="agenda">
           <SectionTitle category="tasks" count={tasks.length} />

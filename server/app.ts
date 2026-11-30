@@ -10,7 +10,7 @@ import { registerAuthRoutes } from './routes/auth.ts';
 import { registerCasesRoutes } from './routes/cases.ts';
 import { routeContext } from './routes/context.ts';
 import { registerDocumentsRoutes } from './routes/documents.ts';
-import type { SyncService } from './services/sync.ts';
+import { LoggedMailboxError, type SyncService } from './services/sync.ts';
 import type { Store } from './store.ts';
 
 export function createApp(store: Store, gmail: Gmail, sync: SyncService) {
@@ -46,6 +46,7 @@ export function createApp(store: Store, gmail: Gmail, sync: SyncService) {
   });
   app.get('/api/bootstrap', (req, res) => {
     const account = selected(req.query.accountId);
+    const error = store.activeMailboxError(account);
     res.json({
       accounts: store.accounts(),
       account,
@@ -53,6 +54,12 @@ export function createApp(store: Store, gmail: Gmail, sync: SyncService) {
       messages: store.messages(account.id),
       associations: store.associations(account.id),
       merges: store.merges(account.id),
+      mailboxError: error && {
+        id: error.id,
+        summary: error.summary,
+        lastSeenAt: error.lastSeenAt,
+        attempts: error.attempts,
+      },
       config: {
         development: config.development,
         google: Boolean(config.googleId.trim() && config.googleSecret.trim()),
@@ -77,7 +84,9 @@ export function createApp(store: Store, gmail: Gmail, sync: SyncService) {
         : error instanceof Error
           ? error.message
           : 'Something went wrong.';
-    res.status(400).json({ error: message });
+    res
+      .status(400)
+      .json({ error: message, ...(error instanceof LoggedMailboxError && { mailboxErrorId: error.id }) });
   });
   return app;
 }

@@ -16,9 +16,27 @@ import { useStore } from './lib/store';
 
 export default function App() {
   useMobileDetailScroll();
-  const { data, loading, error, page, notices, dismiss, refresh } = useStore();
+  const {
+    data,
+    accountId,
+    loading,
+    error,
+    page,
+    selectedId,
+    navigate,
+    notices,
+    dismiss,
+    dismissedMailboxErrors,
+    dismissMailboxError,
+    refresh,
+  } = useStore();
   const [search, setSearch] = useState(false);
   const [account, setAccount] = useState(false);
+  const mailboxError = data?.account.id === accountId ? data.mailboxError : undefined;
+  const showMailboxError =
+    mailboxError &&
+    !dismissedMailboxErrors.has(mailboxError.id) &&
+    !(page === 'settings' && selectedId === 'errors');
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
@@ -72,6 +90,27 @@ export default function App() {
       {search && <SearchDialog onClose={() => setSearch(false)} />}
       {account && <AccountDialog onClose={() => setAccount(false)} />}
       <div className="toast-stack" aria-live="polite">
+        {showMailboxError && (
+          <div className="toast error mailbox-toast">
+            <AlertCircle size={17} aria-hidden="true" />
+            <span>{mailboxError.summary}</span>
+            <button
+              type="button"
+              onClick={() => {
+                dismissMailboxError(mailboxError.id);
+                navigate('settings', 'errors');
+              }}
+            >
+              See more
+            </button>
+            <IconButton
+              label="Dismiss mailbox notification"
+              onClick={() => dismissMailboxError(mailboxError.id)}
+            >
+              <X size={15} />
+            </IconButton>
+          </div>
+        )}
         {notices.map((n) => (
           <div className={`toast ${n.error ? 'error' : ''}`} key={n.id}>
             <span>{n.text}</span>

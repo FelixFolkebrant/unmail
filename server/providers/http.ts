@@ -2,6 +2,7 @@ export class ProviderError extends Error {
   constructor(
     public status: number,
     message: string,
+    public request?: string,
   ) {
     super(message);
   }
@@ -15,7 +16,12 @@ export async function requestJson<T>(url: string, init: RequestInit = {}): Promi
     };
     const message =
       typeof body.error === 'object' ? body.error?.message : body.error_description || body.error;
-    throw new ProviderError(response.status, message || `Provider request failed (${response.status}).`);
+    const { origin, pathname } = new URL(url);
+    throw new ProviderError(
+      response.status,
+      message || `Provider request failed (${response.status}).`,
+      `${init.method || 'GET'} ${origin}${pathname}`,
+    );
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;

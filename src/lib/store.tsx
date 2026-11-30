@@ -1,6 +1,6 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { Bootstrap, Case, Page } from '../../shared/types';
-import { api } from './api';
+import { api, LoggedMailboxRequestError } from './api';
 
 type CaseUpdate = Partial<Omit<Case, 'dueAt' | 'snoozedUntil'>> & {
   dueAt?: string | null;
@@ -20,6 +20,8 @@ interface StoreContext {
   notify: (text: string, error?: boolean, undo?: () => void) => void;
   notices: Notice[];
   dismiss: (id: number) => void;
+  dismissedMailboxErrors: ReadonlySet<number>;
+  dismissMailboxError: (id: number) => void;
   page: Page;
   selectedId: string;
   navigationKey: number;
@@ -48,6 +50,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [route, setRoute] = useState(readRoute);
   const [navigationKey, setNavigationKey] = useState(0);
   const [notices, setNotices] = useState<Notice[]>([]);
+  const [dismissedMailboxErrors, setDismissedMailboxErrors] = useState<Set<number>>(() => new Set());
   const generation = useRef(0);
   const activeAccount = useRef(accountId);
   activeAccount.current = accountId;
@@ -135,7 +138,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       await refresh();
       return result;
     } catch (e) {
-      notify(e instanceof Error ? e.message : 'Request failed.', true);
+      if (e instanceof LoggedMailboxRequestError) {
+        setDismissedMailboxErrors((ids) => {
+          if (!ids.has(e.id)) return ids;
+          const next = new Set(ids);
+          next.delete(e.id);
+          return next;
+        });
+        await refresh();
+      } else notify(e instanceof Error ? e.message : 'Request failed.', true);
       throw e;
     }
   };
@@ -166,6 +177,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         notify,
         notices,
         dismiss: (id) => setNotices((n) => n.filter((v) => v.id !== id)),
+        dismissedMailboxErrors,
+        dismissMailboxError: (id) => setDismissedMailboxErrors((ids) => new Set(ids).add(id)),
         page: route.page,
         selectedId: route.id,
         navigationKey,

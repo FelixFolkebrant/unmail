@@ -7,6 +7,9 @@ import type { RouteContext } from './context.ts';
 export function registerAccountsRoutes(app: Express, context: RouteContext) {
   const { store, gmail, sync, selected } = context;
   const peoplePhotos = new PeoplePhotos(gmail);
+  app.get('/api/accounts/:id/errors', (req, res) =>
+    res.json(store.mailboxErrors(selected(req.params.id).id)),
+  );
   app.get('/api/accounts/:id/sender-photos', async (req, res) => {
     const account = selected(req.params.id);
     if (account.demo || !account.senderPhotoSources?.length) return res.json({});

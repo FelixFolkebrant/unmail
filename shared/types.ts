@@ -84,6 +84,21 @@ export interface Account {
   senderPhotoSources?: ('contacts' | 'otherContacts')[];
   lastSync?: string;
   syncError?: string;
+  syncErrorId?: number;
+}
+export interface MailboxFailure {
+  operation: string;
+  summary: string;
+  detail: string;
+  status?: number;
+  request?: string;
+  reference?: string;
+}
+export interface MailboxError extends MailboxFailure {
+  id: number;
+  firstSeenAt?: string;
+  lastSeenAt?: string;
+  attempts: number;
 }
 export interface Merge {
   id: string;
@@ -99,6 +114,7 @@ export interface Bootstrap {
   messages: Mail[];
   associations: { threadId: string; caseId: string }[];
   merges: Merge[];
+  mailboxError?: Pick<MailboxError, 'id' | 'summary' | 'lastSeenAt' | 'attempts'>;
   config: { google: boolean; openrouter: boolean; development: boolean };
 }
 export const categoryLabels: Record<Category, string> = {
