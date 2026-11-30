@@ -43,10 +43,10 @@ export default function App() {
     if (!main) return;
     const animation = main.animate(
       [
-        { opacity: 0.85, translate: '0 2px' },
+        { opacity: 0.85, translate: '0 4px' },
         { opacity: 1, translate: '0 0' },
       ],
-      { duration: 100, easing: getComputedStyle(main).getPropertyValue('--motion-ease').trim() },
+      { duration: 140, easing: 'ease-out' },
     );
     return () => animation.cancel();
   }, [page]);
