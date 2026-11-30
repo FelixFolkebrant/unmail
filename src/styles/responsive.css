@@ -524,9 +524,6 @@
     gap: 2px;
     padding-inline: 8px;
   }
-  .update-events time {
-    margin-right: 0;
-  }
   .conversation-list > header {
     margin: 10px 7px 0;
   }

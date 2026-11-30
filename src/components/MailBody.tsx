@@ -3,6 +3,7 @@ import { type ReactNode, type SyntheticEvent, useEffect, useMemo, useRef, useSta
 import type { Mail } from '../../shared/types';
 import { api } from '../lib/api';
 import { type MailPreview, previewText, trimHtmlPreview } from '../lib/mailPreview';
+import { Button } from './ui';
 
 function mailDocument(html: string, preview?: MailPreview) {
   const root = DOMPurify.sanitize(html, {
@@ -44,8 +45,19 @@ function mailDocument(html: string, preview?: MailPreview) {
   return `<!doctype html>${root.outerHTML}`;
 }
 
-function HtmlMail({ document, className, sender }: { document: string; className: string; sender: string }) {
+function HtmlMail({
+  document,
+  className,
+  sender,
+  onOpenOverlay,
+}: {
+  document: string;
+  className: string;
+  sender: string;
+  onOpenOverlay?: () => void;
+}) {
   const observer = useRef<ResizeObserver>(null);
+  const [tooWide, setTooWide] = useState(false);
   useEffect(() => () => observer.current?.disconnect(), []);
 
   const measure = ({ currentTarget: frame }: SyntheticEvent<HTMLIFrameElement>) => {
@@ -54,7 +66,10 @@ function HtmlMail({ document, className, sender }: { document: string; className
     if (!page?.body) return;
     const body = page.body;
     const update = () => {
-      const scrollbar = page.documentElement.scrollWidth > page.documentElement.clientWidth ? 16 : 0;
+      const { scrollWidth, clientWidth } = page.documentElement;
+      const overflows = scrollWidth > clientWidth;
+      if (onOpenOverlay) setTooWide(overflows);
+      const scrollbar = overflows ? 16 : 0;
       const height = Math.ceil(Math.max(body.scrollHeight, body.getBoundingClientRect().bottom)) + scrollbar;
       frame.style.height = `${Math.min(8000, Math.max(24, height))}px`;
     };
@@ -64,7 +79,7 @@ function HtmlMail({ document, className, sender }: { document: string; className
     observer.current.observe(page.documentElement);
   };
 
-  return (
+  const iframe = (
     <iframe
       className={`html-mail ${className}`}
       title={`Email from ${sender}`}
@@ -74,6 +89,18 @@ function HtmlMail({ document, className, sender }: { document: string; className
       onLoad={measure}
     />
   );
+  if (!onOpenOverlay) return iframe;
+  return (
+    <div className={tooWide ? 'mail-fit too-wide' : 'mail-fit'}>
+      {iframe}
+      {tooWide && (
+        <div className="mail-width-prompt">
+          <span>This email is too wide for the reading pane.</span>
+          <Button onClick={onOpenOverlay}>Open email in overlay</Button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 type MailBodyProps = {
@@ -82,6 +109,7 @@ type MailBodyProps = {
   plain?: (body: string) => ReactNode;
   preview?: MailPreview;
   defer?: boolean;
+  onOpenOverlay?: () => void;
 };
 
 type TextMailProps = Pick<MailBodyProps, 'className' | 'plain' | 'preview'> & { body: string };
@@ -91,7 +119,7 @@ function TextMail({ body, className = '', plain, preview }: TextMailProps) {
   return plain ? plain(text) : <p className={`mail-body ${className}`}>{text}</p>;
 }
 
-function OriginalBody({ message, className = '', plain, defer, preview }: MailBodyProps) {
+function OriginalBody({ message, className = '', plain, defer, preview, onOpenOverlay }: MailBodyProps) {
   const [html, setHtml] = useState<string | null>();
   const placeholder = useRef<HTMLDivElement>(null);
   const { accountId, id } = message;
@@ -127,7 +155,16 @@ function OriginalBody({ message, className = '', plain, defer, preview }: MailBo
     };
   }, [accountId, id, defer]);
   const document = useMemo(() => (html ? mailDocument(html, preview) : null), [html, preview]);
-  if (document) return <HtmlMail document={document} className={className} sender={message.from} />;
+  if (document) {
+    return (
+      <HtmlMail
+        document={document}
+        className={className}
+        sender={message.from}
+        onOpenOverlay={onOpenOverlay}
+      />
+    );
+  }
   if (html === undefined) {
     const loadingBody = (
       <TextMail body={message.snippet || message.subject} plain={plain} className={className} />
@@ -137,7 +174,7 @@ function OriginalBody({ message, className = '', plain, defer, preview }: MailBo
   return <TextMail body={message.body} className={className} plain={plain} preview={preview} />;
 }
 
-export function MailBody({ message, className = '', plain, defer, preview }: MailBodyProps) {
+export function MailBody({ message, className = '', plain, defer, preview, onOpenOverlay }: MailBodyProps) {
   if (message.bodyFormat === 'text' || (!message.bodyFormat && message.accountId === 'demo')) {
     return <TextMail body={message.body} className={className} plain={plain} preview={preview} />;
   }
@@ -149,6 +186,7 @@ export function MailBody({ message, className = '', plain, defer, preview }: Mai
       plain={plain}
       defer={defer}
       preview={preview}
+      onOpenOverlay={onOpenOverlay}
     />
   );
 }

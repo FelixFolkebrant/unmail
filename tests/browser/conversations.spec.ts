@@ -1,8 +1,8 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { Bootstrap, Case, Mail } from '../../shared/types';
 
-async function useConversation(page: Page, emails: (Partial<Mail> & { html?: string })[]) {
-  const account = { id: 'demo', email: 'felix@example.com', name: 'Felix', demo: true, connected: true };
+async function useConversation(page: Page, emails: (Partial<Mail> & { html?: string })[], demo = true) {
+  const account = { id: 'demo', email: 'felix@example.com', name: 'Felix', demo, connected: true };
   const threadId = 'test-thread';
   const item: Case = {
     id: 'sarah',
@@ -57,6 +57,29 @@ async function useConversation(page: Page, emails: (Partial<Mail> & { html?: str
   });
   await page.route('**/api/bootstrap?*', (route) => route.fulfill({ json: data }));
 }
+
+test('anchors message actions to their trigger and links to Gmail', async ({ page }) => {
+  await useConversation(page, [{ body: 'Hello' }, { body: 'Reply', outgoing: true }], false);
+  await page.goto('/#conversations/sarah');
+
+  for (const message of await page.locator('.thread-message').all()) {
+    const trigger = message.getByRole('button', { name: 'Message actions' });
+    await trigger.click();
+    const menu = message.locator('.popover');
+    const triggerBox = await trigger.boundingBox();
+    const menuBox = await menu.boundingBox();
+    expect(triggerBox).not.toBeNull();
+    expect(menuBox).not.toBeNull();
+    expect(menuBox!.y).toBeGreaterThanOrEqual(triggerBox!.y + triggerBox!.height);
+    expect(menuBox!.x).toBeLessThan(triggerBox!.x + triggerBox!.width);
+    expect(menuBox!.x + menuBox!.width).toBeGreaterThan(triggerBox!.x);
+    await expect(menu.getByRole('link', { name: 'Open in Gmail' })).toHaveAttribute(
+      'href',
+      'https://mail.google.com/mail/u/?authuser=felix%40example.com#all/test-thread',
+    );
+    await trigger.click();
+  }
+});
 
 async function showFullMail(page: Page, message: Locator) {
   await message.getByRole('button', { name: 'Message actions' }).click();

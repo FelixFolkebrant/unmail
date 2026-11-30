@@ -1,7 +1,7 @@
 import { Check, Undo2 } from 'lucide-react';
 import { useState } from 'react';
-import type { Case } from '../../shared/types';
-import { CaseMenu, OriginalButton } from '../components/CaseActions';
+import type { Case, Mail } from '../../shared/types';
+import { CaseMenu, FullMailDialog } from '../components/CaseActions';
 import { MailBody } from '../components/MailBody';
 import { SenderAvatar } from '../components/SenderAvatar';
 import {
@@ -21,6 +21,7 @@ import { ignoreError, useStore } from '../lib/store';
 
 function UpdateDetail({ item }: { item: Case }) {
   const { data } = useStore();
+  const [overlayMessage, setOverlayMessage] = useState<Mail | null>(null);
   const threadIds = new Set(data?.associations.filter((a) => a.caseId === item.id).map((a) => a.threadId));
   const messages = data?.messages.filter((m) => threadIds.has(m.threadId)) || [];
   return (
@@ -36,36 +37,32 @@ function UpdateDetail({ item }: { item: Case }) {
       <div className="update-events">
         {messages.map((message) => (
           <article key={message.id}>
-            <Check size={14} className="event-check" aria-hidden="true" />
-            <div>
+            <header>
+              <Check size={14} className="event-check" aria-hidden="true" />
               <span className={message.from === item.who ? 'sr-only' : 'event-sender'}>
                 From {message.from}
               </span>
               <time dateTime={message.receivedAt}>{time(message.receivedAt)}</time>
-
-              <MailBody
-                message={message}
-                plain={(body) => {
-                  const [first, ...rest] = body.split('\n');
-                  return (
-                    <>
-                      <h3>{first || message.subject}</h3>
-                      {rest.length > 0 && <p>{rest.join('\n')}</p>}
-                    </>
-                  );
-                }}
-              />
-            </div>
+            </header>
+            <MailBody
+              message={message}
+              onOpenOverlay={() => setOverlayMessage(message)}
+              plain={(body) => {
+                const [first, ...rest] = body.split('\n');
+                return (
+                  <>
+                    <h3>{first || message.subject}</h3>
+                    {rest.length > 0 && <p>{rest.join('\n')}</p>}
+                  </>
+                );
+              }}
+            />
           </article>
         ))}
       </div>
-      <div className="detail-buttons">
-        <OriginalButton
-          item={item}
-          label={`View ${messages.length} original ${messages.length === 1 ? 'email' : 'emails'}`}
-          primary={false}
-        />
-      </div>
+      {overlayMessage && (
+        <FullMailDialog message={overlayMessage} onClose={() => setOverlayMessage(null)} wide />
+      )}
     </aside>
   );
 }

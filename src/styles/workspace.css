@@ -205,7 +205,7 @@
   color: var(--color-muted);
 }
 [data-page="updates"] .split-layout {
-  grid-template-columns: minmax(0, 783fr) minmax(0, 548fr);
+  grid-template-columns: minmax(0, 1fr) clamp(42%, 820px, min(57%, 100% - 320px));
   gap: 13px;
 }
 .updates-list {
@@ -301,44 +301,34 @@
   width: 30px;
   height: 30px;
 }
-.update-events,
-.update-detail .detail-buttons {
-  max-width: 376px;
-}
-.update-events article {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-  padding-bottom: 10px;
+.update-events > article {
+  padding-bottom: 13px;
   overflow-wrap: anywhere;
 }
+.update-events > article + article {
+  border-top: 1px solid var(--color-line);
+  padding-top: 10px;
+}
+.update-events header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
 .event-sender {
-  display: block;
   font-size: 11px;
-  margin-bottom: 5px;
   color: var(--color-muted);
 }
 .event-check {
   flex: none;
   color: var(--color-ink);
-  margin-top: 5px;
-}
-.update-events article > div {
-  min-width: 0;
-  flex: 1;
-  padding: 0 0 13px;
-  min-height: 54px;
-  border-bottom: 1px solid var(--color-line);
-}
-.update-events article:last-child > div {
-  border: 0;
 }
 .update-events h3 {
   font-size: 13px;
   line-height: 20px;
   font-weight: 500;
 }
-.update-events p {
+.update-events article > p {
   margin-top: 4px;
   font-size: 11px;
   color: var(--color-faint);
@@ -346,14 +336,32 @@
   white-space: pre-line;
 }
 .update-events time {
-  float: right;
   font-size: 10px;
   line-height: 20px;
-  margin: 0 9% 0 8px;
+  margin-left: auto;
+  white-space: nowrap;
   color: var(--color-faint);
 }
-.update-detail .detail-buttons {
-  margin-top: 17px;
+.mail-fit.too-wide {
+  position: relative;
+  overflow: clip;
+}
+.mail-fit.too-wide > .html-mail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+}
+.mail-width-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  padding: 12px;
+  color: var(--color-muted);
+  font-size: 13px;
 }
 .tracking-list .group-heading {
   margin-top: 11px;
