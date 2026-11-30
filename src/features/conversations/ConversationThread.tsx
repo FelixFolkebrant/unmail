@@ -1,22 +1,27 @@
 import { ArrowLeft, ArrowUpRight, Check, PanelRight, Paperclip, Sparkles, Type } from 'lucide-react';
 import { type ChangeEvent, Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { Case } from '../../../shared/types';
+import type { Case, Mail } from '../../../shared/types';
 import { isClosed } from '../../../shared/types';
 import { CaseMenu, OriginalEmails } from '../../components/CaseActions';
 import { Button, IconButton, Modal, Popover } from '../../components/ui';
-import { conversationDay, dayKey, senderName } from '../../lib/format';
+import { conversationDay, dayKey } from '../../lib/format';
 import { indexMailPreviews } from '../../lib/mailPreview';
 import { ignoreError, useStore } from '../../lib/store';
 
 import { ContextPanel } from './ContextPanel';
+import type { Participant } from './participants';
 import { ThreadMessage } from './ThreadMessage';
 
 export function ConversationThread({
   item,
+  messages,
+  participants,
   contextOpen,
   setContextOpen,
 }: {
   item: Case;
+  messages: Mail[];
+  participants: Participant[];
   contextOpen: boolean;
   setContextOpen: (v: boolean) => void;
 }) {
@@ -31,17 +36,16 @@ export function ConversationThread({
   const fileInput = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const messages = useMemo(() => {
-    const threads = new Set(data?.associations.filter((a) => a.caseId === item.id).map((a) => a.threadId));
-    return (
-      data?.messages
-        .filter((m) => threads.has(m.threadId))
-        .sort((a, b) => Date.parse(a.receivedAt) - Date.parse(b.receivedAt)) || []
-    );
-  }, [data?.messages, data?.associations, item.id]);
   const previewFor = useMemo(() => indexMailPreviews(messages), [messages]);
-  const participants =
-    [...new Set(messages.filter((message) => !message.outgoing).map(senderName))].join(', ') || item.who;
+  const contactNames = participants.map((person) => person.name).join(', ');
+
+  const showMessage = (id: string) => {
+    const message = document.getElementById(`thread-message-${id}`);
+    if (!message) return;
+    if (window.matchMedia('(max-width: 1250px)').matches) setContextOpen(false);
+    message.focus({ preventScroll: true });
+    message.scrollIntoView({ block: 'start' });
+  };
 
   // HTML mail can change height after it loads. Keep the opening position tied
   // to the latest message until the reader interacts with the timeline.
@@ -159,8 +163,8 @@ export function ConversationThread({
           </IconButton>
           <div className="thread-heading">
             <h1 id="thread-subject">{item.title}</h1>
-            <p className="thread-participants" title={participants}>
-              {participants}
+            <p className="thread-participants" title={contactNames}>
+              {contactNames}
             </p>
           </div>
           <div className="thread-actions">
@@ -208,20 +212,6 @@ export function ConversationThread({
               ))}
             </div>
             <div className="reply-area">
-              {!done && (
-                <div className="next-action">
-                  <div className="next-action-line">
-                    <p>
-                      {item.nextAction?.label ||
-                        (item.status === 'waiting' ? 'Waiting for a reply' : 'Your next reply')}
-                    </p>
-                    <h3>{item.nextAction?.title || item.summary || item.title}</h3>
-                  </div>
-                  {item.nextAction?.description && (
-                    <p className="next-action-description">{item.nextAction.description}</p>
-                  )}
-                </div>
-              )}
               <div className="reply-composer">
                 <div className="reply-heading row-between">
                   <span>Reply to {item.who.split(' ')[0]}</span>
@@ -317,7 +307,14 @@ export function ConversationThread({
         />
       </section>
       {contextOpen && (
-        <ContextPanel key={item.id} item={item} uploadRef={fileInput} onClose={() => setContextOpen(false)} />
+        <ContextPanel
+          item={item}
+          messages={messages}
+          participants={participants}
+          uploadRef={fileInput}
+          onShowMessage={showMessage}
+          onClose={() => setContextOpen(false)}
+        />
       )}
       {refine && (
         <Modal title="Refine reply" onClose={() => setRefine(false)}>

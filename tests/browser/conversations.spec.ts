@@ -1,7 +1,12 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { Bootstrap, Case, Mail } from '../../shared/types';
 
-async function useConversation(page: Page, emails: (Partial<Mail> & { html?: string })[], demo = true) {
+async function useConversation(
+  page: Page,
+  emails: (Partial<Mail> & { html?: string })[],
+  fields?: Partial<Case>,
+  demo = true,
+) {
   const account = { id: 'demo', email: 'felix@example.com', name: 'Felix', demo, connected: true };
   const threadId = 'test-thread';
   const item: Case = {
@@ -24,6 +29,7 @@ async function useConversation(page: Page, emails: (Partial<Mail> & { html?: str
     notes: [],
     documents: [],
     draft: '',
+    ...fields,
   };
   const data: Bootstrap = {
     account,
@@ -59,7 +65,7 @@ async function useConversation(page: Page, emails: (Partial<Mail> & { html?: str
 }
 
 test('anchors message actions to their trigger and links to Gmail', async ({ page }) => {
-  await useConversation(page, [{ body: 'Hello' }, { body: 'Reply', outgoing: true }], false);
+  await useConversation(page, [{ body: 'Hello' }, { body: 'Reply', outgoing: true }], undefined, false);
   await page.goto('/#conversations/sarah');
 
   for (const message of await page.locator('.thread-message').all()) {
@@ -79,6 +85,87 @@ test('anchors message actions to their trigger and links to Gmail', async ({ pag
     );
     await trigger.click();
   }
+});
+
+test('shows shared conversation context by default and lets each participant be selected', async ({
+  page,
+}) => {
+  await useConversation(
+    page,
+    [
+      { body: 'Can you both make it on Thursday?' },
+      {
+        from: 'Taylor Park',
+        fromEmail: 'taylor@example.com',
+        body: 'I’ll send a calendar invite.',
+        attachments: [{ id: 'agenda', name: 'agenda.pdf', mimeType: 'application/pdf', size: 42 }],
+      },
+      { from: 'Morgan Lee', fromEmail: 'morgan@example.com', body: 'I can make it too.' },
+      { from: 'Taylor', fromEmail: 'Taylor@example.com', body: 'The room is booked.' },
+      { from: 'Felix', fromEmail: 'felix@example.com', outgoing: true, body: 'Thursday works for me.' },
+    ],
+    {
+      summary: 'Interview scheduling summary.',
+      context: 'Second interview with the design team.',
+      nextAction: {
+        label: 'Confirm',
+        title: 'Confirm Thursday',
+        description: 'Taylor will send an invitation.',
+      },
+      notes: [{ id: 'prep', text: 'Bring your portfolio.', createdAt: '2026-11-17T10:00:00Z' }],
+    },
+  );
+  await page.goto('/#conversations/sarah');
+
+  const row = page.getByRole('button', { name: /Confirm your second interview.*Thursday works for me/ });
+  await expect(row.locator('.conversation-avatars .sender-avatar')).toHaveText(['TP', 'ML']);
+  await expect(row).not.toContainText(/Sarah Mitchell|Taylor Park|Morgan Lee|Interview scheduling summary/);
+
+  const context = page.getByRole('complementary', { name: 'Conversation context' });
+  const conversation = context.getByRole('button', { name: 'Conversation', exact: true });
+  const speakers = context.getByRole('region', { name: 'Participants' });
+  const taylor = speakers.getByRole('button', { name: 'Taylor Park', exact: true });
+  const related = context.getByText('Related context', { exact: true });
+  const notes = context.getByText('My notes', { exact: true });
+  const files = context.getByText('Files & documents', { exact: true });
+  const nextAction = context.getByText('Taylor will send an invitation.');
+  const note = context.getByText('Bring your portfolio.');
+  const attachment = context.getByRole('link', { name: 'agenda.pdf' });
+
+  await expect(conversation).toHaveAttribute('aria-pressed', 'true');
+  await expect(speakers.getByRole('button')).toHaveCount(3);
+  await expect(speakers.getByRole('button', { name: 'Sarah Mitchell', exact: true })).toBeVisible();
+  await expect(speakers.getByRole('button', { name: 'Morgan Lee', exact: true })).toBeVisible();
+  await expect(speakers.getByRole('button', { name: 'You', exact: true })).toHaveCount(0);
+  await expect(page.locator('.reply-area')).not.toContainText('Taylor will send an invitation.');
+  await expect(nextAction).toBeVisible();
+  await expect(note).toBeVisible();
+  await expect(attachment).toHaveAttribute(
+    'href',
+    '/api/accounts/demo/messages/thread-mail-1/attachments/agenda',
+  );
+
+  await related.click();
+  await notes.click();
+  await files.click();
+  await expect(nextAction).toBeHidden();
+  await expect(note).toBeHidden();
+  await expect(attachment).toBeHidden();
+
+  await taylor.click();
+  await expect(taylor).toHaveAttribute('aria-pressed', 'true');
+  await expect(related).toBeHidden();
+  await expect(context.getByText('taylor@example.com', { exact: true })).toBeVisible();
+  await expect(context.getByRole('button', { name: /The room is booked/ })).toBeVisible();
+  await expect(context.getByText('Can you both make it on Thursday?')).toBeHidden();
+  await context.getByRole('button', { name: /I’ll send a calendar invite/ }).click();
+  await expect(page.locator('.thread-message').nth(1)).toBeFocused();
+
+  await conversation.click();
+  await expect(context.getByText('taylor@example.com', { exact: true })).toBeHidden();
+  await expect(note).toBeHidden();
+  await notes.click();
+  await expect(note).toBeVisible();
 });
 
 async function showFullMail(page: Page, message: Locator) {
