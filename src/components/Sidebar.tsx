@@ -41,8 +41,8 @@ export function Sidebar({ onSearch, onAccount }: { onSearch: () => void; onAccou
         title="Unmail"
         onClick={() => navigate('overview')}
       >
-        <img src="/icons/mark.svg" alt="" />
-        <img src="/icons/monogram.svg" alt="" />
+        <span className="interface-icon icon-mark" aria-hidden="true" />
+        <span className="interface-icon icon-monogram" aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -51,7 +51,7 @@ export function Sidebar({ onSearch, onAccount }: { onSearch: () => void; onAccou
         aria-label="Search mail"
         onClick={onSearch}
       >
-        <img src="/icons/search.svg" alt="" />
+        <span className="interface-icon icon-search" aria-hidden="true" />
       </button>
       <nav aria-label="Main navigation">
         {links.map((link) => (
@@ -64,8 +64,12 @@ export function Sidebar({ onSearch, onAccount }: { onSearch: () => void; onAccou
             aria-current={page === link.page ? 'page' : undefined}
             onClick={() => navigate(link.page)}
           >
-            <img src={`/icons/${link.page}.svg`} alt="" />
-            <span>{link.count || ''}</span>
+            <span
+              className="interface-icon"
+              style={{ maskImage: `url(/icons/${link.page}.svg)` }}
+              aria-hidden="true"
+            />
+            <span className="nav-count">{link.count || ''}</span>
           </button>
         ))}
         <button
@@ -75,7 +79,7 @@ export function Sidebar({ onSearch, onAccount }: { onSearch: () => void; onAccou
           aria-label="All mail"
           onClick={() => navigate('mail')}
         >
-          <img src="/icons/archive.svg" alt="" />
+          <span className="interface-icon icon-archive" aria-hidden="true" />
         </button>
       </nav>
       <div className="sidebar-bottom">
@@ -86,7 +90,7 @@ export function Sidebar({ onSearch, onAccount }: { onSearch: () => void; onAccou
           aria-label="Settings"
           onClick={() => navigate('settings')}
         >
-          <img src="/icons/settings.svg" alt="" />
+          <span className="interface-icon icon-settings" aria-hidden="true" />
         </button>
         <button
           type="button"

@@ -22,7 +22,7 @@
     bottom: 0;
     width: 280px;
     z-index: 35;
-    box-shadow: -10px 0 40px #232d3f16;
+    box-shadow: -10px 0 40px --alpha(var(--color-ink) / 9%);
   }
   .context-tabs {
     position: relative;
@@ -208,9 +208,6 @@
   .nav-item {
     width: 54px;
     gap: 4px;
-  }
-  .nav-item svg {
-    width: 19px;
   }
   .nav-search {
     margin: 24px 0;
@@ -508,10 +505,10 @@
   }
   .digest-stories > button + button {
     border-left: 0;
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--color-line);
   }
   .deliveries button + button {
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--color-line);
   }
   .correspondence {
     padding-inline: 14px;
