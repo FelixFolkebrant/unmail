@@ -230,6 +230,74 @@ test('HTML updates isolate sender formatting and load HTTPS images automatically
   await popup.close();
 });
 
+test('Updates use the full reading pane and offer an overlay when an email overflows', async ({ page }) => {
+  const subject = 'A wide update';
+  const html = '<div style="width: 660px">A fixed-width email layout</div>';
+  const email = 'reader@example.test';
+  const laptop = { width: 1366, height: 900 };
+  let threadId: string;
+  await page.route('**/api/bootstrap?*', async (route) => {
+    const response = await route.fetch();
+    const data: Bootstrap = await response.json();
+    const association = data.associations.find((item) => item.caseId === 'github');
+    const message = data.messages.find((item) => item.threadId === association?.threadId);
+    if (!message) throw new Error('Missing demo update message.');
+    threadId = message.threadId;
+    data.account.demo = false;
+    data.account.email = email;
+    message.bodyFormat = 'html';
+    message.subject = subject;
+    await page.route(`**/messages/${message.id}/html`, (htmlRoute) => htmlRoute.fulfill({ json: { html } }));
+    await route.fulfill({ response, json: data });
+  });
+
+  await page.setViewportSize(laptop);
+  await page.goto('/#updates/github');
+  const panel = page.locator('.update-detail');
+  const inlineFrame = panel.locator('iframe');
+  const prompt = panel.getByRole('button', { name: 'Open email in overlay' });
+  await expect(inlineFrame.contentFrame().getByText('A fixed-width email layout')).toBeVisible();
+  await expect(prompt).toBeHidden();
+  const frameInset = await inlineFrame.evaluate((frame) => {
+    const panel = frame.closest('.update-detail')!;
+    const style = getComputedStyle(panel);
+    return (
+      panel.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - frame.clientWidth
+    );
+  });
+  expect(Math.abs(frameInset)).toBeLessThan(2);
+
+  await expect(panel.getByText('View original email', { exact: true })).toHaveCount(0);
+  const actions = panel.getByRole('button', { name: 'Case actions' });
+  await actions.click();
+  const original = panel.getByRole('link', { name: 'View original email in Gmail' });
+  await expect(original).toHaveAttribute(
+    'href',
+    `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(email)}#all/${threadId!}`,
+  );
+  await expect(original.locator('img')).toHaveJSProperty('naturalWidth', 24);
+  await page.keyboard.press('Escape');
+
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await expect(inlineFrame).toBeHidden();
+  await expect(panel.getByText('This email is too wide for the reading pane.')).toBeVisible();
+  await prompt.click();
+  const overlay = page.getByRole('dialog', { name: 'Full mail' });
+  await expect(overlay.getByRole('heading', { name: subject })).toBeVisible();
+  const overlayFrame = overlay.frameLocator('iframe');
+  await expect(overlayFrame.getByText('A fixed-width email layout')).toBeVisible();
+  await expect
+    .poll(() => overlayFrame.locator('html').evaluate((root) => root.scrollWidth - root.clientWidth))
+    .toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(overlay).toBeHidden();
+  await expect(prompt).toBeFocused();
+
+  await page.setViewportSize(laptop);
+  await expect(prompt).toBeHidden();
+  await expect(inlineFrame).toBeVisible();
+});
+
 test('tracking stays open until explicitly collected and can be reopened', async ({ page }) => {
   await page.goto('/#tracking/headphones');
   await page.getByRole('button', { name: 'Mark collected' }).click();

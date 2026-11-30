@@ -1,4 +1,4 @@
-import { ArrowUpRight, Check, Link2, MoreHorizontal, RotateCcw } from 'lucide-react';
+import { ArrowUpRight, Check, Link2, Mail as MailIcon, MoreHorizontal, RotateCcw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { type Case, categories, categoryLabels, isClosed, type Mail } from '../../shared/types';
 import { api } from '../lib/api';
@@ -7,6 +7,10 @@ import { ignoreError, useStore } from '../lib/store';
 import { MailBody } from './MailBody';
 import { SenderAvatar } from './SenderAvatar';
 import { Button, IconButton, Modal, Popover } from './ui';
+
+export function gmailThreadUrl(thread: string, email = '') {
+  return `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(email)}#all/${thread}`;
+}
 
 export function OriginalEmails({ item, onClose }: { item: Case; onClose: () => void }) {
   const { data } = useStore();
@@ -20,9 +24,21 @@ export function OriginalEmails({ item, onClose }: { item: Case; onClose: () => v
     </Modal>
   );
 }
-export function FullMailDialog({ message, onClose }: { message: Mail; onClose: () => void }) {
+export function FullMailDialog({
+  message,
+  onClose,
+  wide = false,
+}: {
+  message: Mail;
+  onClose: () => void;
+  wide?: boolean;
+}) {
   return (
-    <Modal title="Full mail" onClose={onClose} className="email-modal">
+    <Modal
+      title="Full mail"
+      onClose={onClose}
+      className={wide ? 'email-modal wide-email-modal' : 'email-modal'}
+    >
       <OriginalMail message={message} />
     </Modal>
   );
@@ -58,7 +74,7 @@ function OriginalMail({ message }: { message: Mail }) {
       {!data?.account.demo && (
         <a
           className="text-link"
-          href={`https://mail.google.com/mail/u/?authuser=${encodeURIComponent(data?.account.email || '')}#all/${message.threadId}`}
+          href={gmailThreadUrl(message.threadId, data?.account.email)}
           target="_blank"
           rel="noreferrer"
         >
@@ -86,7 +102,7 @@ export function OriginalButton({
       {!data?.account.demo && thread ? (
         <a
           className={primary ? 'button primary' : 'text-link'}
-          href={`https://mail.google.com/mail/u/?authuser=${encodeURIComponent(data?.account.email || '')}#all/${thread}`}
+          href={gmailThreadUrl(thread, data?.account.email)}
           target="_blank"
           rel="noreferrer"
         >
@@ -234,6 +250,9 @@ export function MergeDialog({ item, onClose }: { item: Case; onClose: () => void
 export function CaseMenu({ item }: { item: Case }) {
   const { patch, mutate, data, notify } = useStore();
   const [mergeOpen, setMergeOpen] = useState(false);
+  const [originalOpen, setOriginalOpen] = useState(false);
+  const originalThread =
+    item.category === 'updates' ? data?.associations.find((a) => a.caseId === item.id)?.threadId : undefined;
   return (
     <>
       <Popover
@@ -244,6 +263,35 @@ export function CaseMenu({ item }: { item: Case }) {
         )}
       >
         <div className="menu">
+          {originalThread && (
+            <>
+              {data?.account.demo ? (
+                <button
+                  type="button"
+                  data-close
+                  onClick={(event) => {
+                    event.currentTarget.closest('.popover-wrap')?.querySelector('button')?.focus();
+                    setOriginalOpen(true);
+                  }}
+                >
+                  <MailIcon size={15} />
+                  View original email
+                </button>
+              ) : (
+                <a
+                  href={gmailThreadUrl(originalThread, data?.account.email)}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="View original email in Gmail"
+                  data-close
+                >
+                  <img src="/icons/gmail.svg" width="16" height="12" alt="" />
+                  <span>View original email</span>
+                </a>
+              )}
+              <div className="menu-divider" />
+            </>
+          )}
           <span className="menu-label">Move to</span>
           {categories.map((category) => (
             <button
@@ -296,6 +344,7 @@ export function CaseMenu({ item }: { item: Case }) {
         </div>
       </Popover>
       {mergeOpen && <MergeDialog item={item} onClose={() => setMergeOpen(false)} />}
+      {originalOpen && <OriginalEmails item={item} onClose={() => setOriginalOpen(false)} />}
     </>
   );
 }

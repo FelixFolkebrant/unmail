@@ -1,12 +1,13 @@
 import { ChevronDown, FileText, MoreHorizontal } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { Mail } from '../../../shared/types';
-import { FullMailDialog } from '../../components/CaseActions';
+import { FullMailDialog, gmailThreadUrl } from '../../components/CaseActions';
 import { MailBody } from '../../components/MailBody';
 import { SenderAvatar } from '../../components/SenderAvatar';
 import { IconButton, Popover } from '../../components/ui';
 import { fullTime, senderName, time } from '../../lib/format';
 import type { indexMailPreviews } from '../../lib/mailPreview';
+import { useStore } from '../../lib/store';
 
 export function ThreadMessage({
   message,
@@ -18,6 +19,7 @@ export function ThreadMessage({
   previewFor: ReturnType<typeof indexMailPreviews>;
 }) {
   const sender = message.outgoing ? 'You' : senderName(message);
+  const { data } = useStore();
   const [fullMailOpen, setFullMailOpen] = useState(false);
   const preview = useMemo(() => previewFor(message), [message, previewFor]);
   return (
@@ -83,6 +85,17 @@ export function ThreadMessage({
           >
             Show full mail
           </button>
+          {!data?.account.demo && (
+            <a
+              href={gmailThreadUrl(message.threadId, data?.account.email)}
+              target="_blank"
+              rel="noreferrer"
+              data-close
+            >
+              <img src="/icons/gmail.svg" width="16" height="12" alt="" />
+              Open in Gmail
+            </a>
+          )}
         </div>
       </Popover>
       {fullMailOpen && <FullMailDialog message={message} onClose={() => setFullMailOpen(false)} />}

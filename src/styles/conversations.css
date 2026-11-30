@@ -195,7 +195,7 @@
   align-self: flex-end;
 }
 .thread-message .message-actions {
-  position: static;
+  position: relative;
   flex: 0 0 auto;
   margin-top: 19px;
 }
@@ -204,17 +204,16 @@
   min-height: 26px;
 }
 .message-actions .popover {
-  top: 48px;
-  left: 0;
-  right: auto;
+  top: calc(100% + 6px);
+  right: 0;
   min-width: 140px;
 }
 .outgoing .message-actions {
   order: -1;
 }
 .outgoing .message-actions .popover {
-  left: auto;
-  right: 0;
+  left: 0;
+  right: auto;
 }
 .message-avatar {
   margin-top: 20px;
