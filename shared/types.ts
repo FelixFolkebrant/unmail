@@ -1,0 +1,116 @@
+export const categories = ['updates', 'tasks', 'tracking', 'conversations', 'unimportant'] as const;
+export type Category = (typeof categories)[number];
+export type CaseStatus = 'unseen' | 'seen' | 'open' | 'waiting' | 'completed' | 'resolved' | 'uncertain';
+export type Page = 'overview' | 'updates' | 'tasks' | 'tracking' | 'conversations' | 'mail' | 'settings';
+export interface Identifier {
+  type: string;
+  issuer: string;
+  value: string;
+}
+export interface Note {
+  id: string;
+  text: string;
+  createdAt: string;
+}
+export interface Document {
+  id: string;
+  name: string;
+  size: number;
+  mimeType: string;
+}
+export interface Mail {
+  id: string;
+  accountId: string;
+  threadId: string;
+  subject: string;
+  from: string;
+  fromEmail: string;
+  to: string;
+  body: string;
+  bodyFormat?: 'html' | 'text';
+  snippet: string;
+  receivedAt: string;
+  outgoing: boolean;
+  inInbox: boolean;
+  archivedByUnmail?: boolean;
+  labels: string[];
+  messageId?: string;
+  attachments: (Document & { gmailAttachmentId?: string })[];
+}
+export interface Tracking {
+  stage: string;
+  stages: string[];
+  deadline?: string;
+  location?: string;
+  address?: string;
+  event: string;
+  carrier?: string;
+}
+export interface Case {
+  id: string;
+  accountId: string;
+  category: Category;
+  status: CaseStatus;
+  title: string;
+  summary: string;
+  who: string;
+  email: string;
+  source: string;
+  context: string;
+  updatedAt: string;
+  dueAt?: string;
+  kind: string;
+  details: string;
+  identifiers: Identifier[];
+  entities: string[];
+  topics: string[];
+  notes: Note[];
+  documents: Document[];
+  draft: string;
+  action?: { label: string; url: string };
+  tracking?: Tracking;
+  nextAction?: { label: string; title: string; description: string };
+  snoozedUntil?: string;
+  manualCategory?: boolean;
+  gmailDraftId?: string;
+  confidence?: number;
+}
+export interface Account {
+  id: string;
+  email: string;
+  name: string;
+  demo: boolean;
+  connected: boolean;
+  senderPhotoSources?: ('contacts' | 'otherContacts')[];
+  lastSync?: string;
+  syncError?: string;
+}
+export interface Merge {
+  id: string;
+  targetId: string;
+  sourceTitle: string;
+  createdAt: string;
+  undone: boolean;
+}
+export interface Bootstrap {
+  accounts: Account[];
+  account: Account;
+  cases: Case[];
+  messages: Mail[];
+  associations: { threadId: string; caseId: string }[];
+  merges: Merge[];
+  config: { google: boolean; openrouter: boolean; development: boolean };
+}
+export const categoryLabels: Record<Category, string> = {
+  updates: 'Updates',
+  tasks: 'Tasks',
+  tracking: 'Tracking',
+  conversations: 'Conversations',
+  unimportant: 'Unimportant',
+};
+export function isClosed(item: Case) {
+  return ['completed', 'resolved'].includes(item.status);
+}
+export function isSnoozed(item: Case, now = Date.now()) {
+  return Boolean(item.snoozedUntil && new Date(item.snoozedUntil).getTime() > now);
+}

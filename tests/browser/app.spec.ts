@@ -1,0 +1,343 @@
+import { expect, test } from '@playwright/test';
+import type { Bootstrap } from '../../shared/types';
+
+test('reference screens render on desktop and mobile without horizontal overflow', async ({
+  page,
+}, testInfo) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  for (const route of [
+    'overview',
+    'tasks',
+    'updates',
+    'tracking',
+    'conversations/sarah',
+    'mail',
+    'settings',
+  ]) {
+    await page.goto(`/#${route}`);
+    await expect(page.locator('main')).toBeVisible();
+    await expect(page.locator('.app-loading')).toHaveCount(0);
+    await page.screenshot({
+      path: testInfo.outputPath(`${route.replace('/', '-')}-desktop.png`),
+      fullPage: true,
+    });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const route of [
+    'overview',
+    'tasks',
+    'updates',
+    'tracking',
+    'conversations',
+    'conversations/sarah',
+    'mail',
+  ]) {
+    await page.goto(`/#${route}`);
+    await expect(page.locator('main')).toBeVisible();
+    const dimensions = await page.evaluate(() => ({
+      width: document.documentElement.scrollWidth,
+      height: document.documentElement.scrollHeight,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+    }));
+    expect(dimensions.width, `${route}: page width`).toBeLessThanOrEqual(dimensions.viewportWidth);
+    expect(dimensions.height, `${route}: page height`).toBeLessThanOrEqual(dimensions.viewportHeight);
+    await page.screenshot({
+      path: testInfo.outputPath(`${route.replace('/', '-')}-mobile.png`),
+      fullPage: true,
+    });
+  }
+  await page.goto('/#conversations/sarah');
+  await page.getByRole('textbox', { name: 'Reply to Sarah Mitchell' }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole('button', { name: 'Open in Gmail', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Text size', exact: true }).click();
+  const menu = await page.locator('.composer-tools .popover').boundingBox();
+  expect(menu).not.toBeNull();
+  expect(menu?.x).toBeGreaterThanOrEqual(54);
+  expect((menu?.x || 0) + (menu?.width || 0)).toBeLessThanOrEqual(390);
+  await page.getByRole('button', { name: 'Default', exact: true }).click();
+  expect(errors).toEqual([]);
+});
+
+test('tasks complete, undo, snooze, persist, and unsnooze', async ({ page }) => {
+  await page.goto('/#tasks/payment');
+  await page.getByRole('button', { name: 'Mark complete', exact: true }).click();
+  await expect(
+    page.getByRole('checkbox', { name: 'Complete Update your payment method', exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(
+    page.getByRole('checkbox', { name: 'Complete Update your payment method', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Snooze', exact: true }).click();
+  await page.getByRole('button', { name: 'Tomorrow at 09:00' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.reload();
+  await page.getByRole('button', { name: 'Filter items' }).click();
+  await page.getByLabel('Show snoozed').check();
+  await page.getByRole('button', { name: 'Filter items' }).click();
+  await expect(
+    page.getByRole('checkbox', { name: 'Complete Update your payment method', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: /Update your payment method Notion/ }).click();
+  await page.getByRole('button', { name: 'Unsnooze', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Snooze', exact: true })).toBeVisible();
+});
+
+test('updates require explicit acknowledgement and remain accessible in Seen', async ({ page }) => {
+  await page.goto('/#updates/github');
+  await expect(page.getByRole('button', { name: 'Mark group seen', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Mark group seen', exact: true }).click();
+  await page.getByRole('tab', { name: 'Seen', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: '4 pull requests merged', exact: true, level: 2 }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Mark group unseen', exact: true }).click();
+});
+
+test('sender photos appear across mail views with initials for missing or broken photos', async ({
+  page,
+  request,
+}) => {
+  const data: Bootstrap = await (await request.get('/api/bootstrap')).json();
+  const sarah = data.cases.find((item) => item.id === 'sarah')!;
+  const github = data.cases.find((item) => item.id === 'github')!;
+  const photo = 'https://lh3.googleusercontent.com/fixture-contact';
+  const broken = 'https://lh3.googleusercontent.com/fixture-missing';
+  await page.route('**/api/bootstrap?*', async (route) => {
+    const response = await route.fetch();
+    const bootstrap: Bootstrap = await response.json();
+    bootstrap.account.senderPhotoSources = ['contacts'];
+    await route.fulfill({ response, json: bootstrap });
+  });
+  await page.route('**/sender-photos', (route) =>
+    route.fulfill({ json: { [sarah.email]: photo, [github.email]: broken } }),
+  );
+  await page.route(photo, (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="blue"/></svg>',
+    }),
+  );
+  await page.route(broken, (route) => route.abort());
+  await page.goto('/#conversations/sarah');
+  await expect(page.locator('.conversation-row.selected img')).toHaveJSProperty('naturalWidth', 32);
+  await expect(page.locator('.contact-avatar img')).toHaveJSProperty('naturalWidth', 32);
+  await expect(page.locator('.thread-message.incoming img').last()).toHaveJSProperty('naturalWidth', 32);
+  const failedPhoto = page.waitForEvent('requestfailed', { predicate: (failed) => failed.url() === broken });
+  await page.goto('/#updates/github');
+  await failedPhoto;
+  await expect(page.locator('.update-row.selected .sender-avatar')).toHaveText('G');
+  await expect(page.locator('.update-row.selected .sender-avatar img')).toHaveCount(0);
+  await expect(page.locator('.update-events .sender-avatar').first()).toHaveText('G');
+});
+
+test('HTML updates isolate sender formatting and load HTTPS images automatically', async ({ page }) => {
+  const html = `<!doctype html><html lang="sv"><head>
+    <style>
+      main { display: none; }
+      .track-order { color: white; background: rgb(0, 151, 65); padding: 8px; }
+      .order { background-image: url('/mail-fixture-css'); }
+      .product { background-image: url('https://example.test/mail-fixture-background'); }
+    </style>
+    </head><body>
+      <table width="600" class="order"><tr><td>
+        <h2>Mottagningsbekräftelse</h2>
+        <p>Hej!<br>Tack för din beställning.</p>
+        <a class="track-order" href="https://example.test/track-order">Följ din beställning</a>
+        <div class="product">
+          <img src="https://example.test/mail-fixture-product" referrerpolicy="unsafe-url" alt="Graham Solid Knit">
+          <picture><source srcset="https://example.test/mail-fixture-responsive"><img alt="Rick Regular pant"></picture>
+        </div>
+        <img src="/mail-fixture-pixel" width="1" height="1" alt="">
+      </td></tr></table>
+    </body></html>`;
+  const imageRequests = new Map<string, string | undefined>();
+  const imageBytes = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
+  await page.route('**/mail-fixture-*', (route) => {
+    const request = route.request();
+    imageRequests.set(request.url(), request.headers().referer);
+    return route.fulfill({ contentType: 'image/gif', body: imageBytes });
+  });
+  await page.route('**/api/bootstrap?*', async (route) => {
+    const response = await route.fetch();
+    const data: Bootstrap = await response.json();
+    const thread = data.associations.find((association) => association.caseId === 'github')?.threadId;
+    const message = data.messages.find((item) => item.threadId === thread);
+    if (!message) throw new Error('Missing demo update message.');
+    message.body = '.track-order { color: white; }\n<br>\nBroken cached text';
+    message.bodyFormat = 'html';
+    await page.route(`**/messages/${message.id}/html`, (htmlRoute) => htmlRoute.fulfill({ json: { html } }));
+    await route.fulfill({ response, json: data });
+  });
+  await page.context().route('https://example.test/track-order', (route) => route.fulfill({ body: 'Order' }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#updates/github');
+
+  const frame = page.frameLocator('.update-events iframe');
+  await expect(frame.getByRole('heading', { name: 'Mottagningsbekräftelse' })).toBeVisible();
+  await expect(frame.getByText('Tack för din beställning.', { exact: false })).toBeVisible();
+  const link = frame.getByRole('link', { name: 'Följ din beställning' });
+  await expect(link).toHaveCSS('background-color', 'rgb(0, 151, 65)');
+  await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(page.locator('main')).toBeVisible();
+  await expect(page.getByText('Broken cached text')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await expect(frame.getByRole('img', { name: 'Graham Solid Knit' })).toHaveJSProperty('naturalWidth', 1);
+  await expect(frame.getByRole('img', { name: 'Rick Regular pant' })).toHaveJSProperty('naturalWidth', 1);
+  await expect(page.getByRole('button', { name: /(?:load|hide) remote images/i })).toHaveCount(0);
+  await expect
+    .poll(() => Array.from(imageRequests.keys()).sort())
+    .toEqual([
+      'https://example.test/mail-fixture-background',
+      'https://example.test/mail-fixture-product',
+      'https://example.test/mail-fixture-responsive',
+    ]);
+  expect([...imageRequests.values()]).toEqual([undefined, undefined, undefined]);
+
+  const popupPromise = page.waitForEvent('popup');
+  await link.click();
+  const popup = await popupPromise;
+  await expect(popup).toHaveURL('https://example.test/track-order');
+  await popup.close();
+});
+
+test('tracking stays open until explicitly collected and can be reopened', async ({ page }) => {
+  await page.goto('/#tracking/headphones');
+  await page.getByRole('button', { name: 'Mark collected' }).click();
+  await page.getByRole('tab', { name: 'Resolved', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Sony WH-1000XM5 headphones', exact: true, level: 2 }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Reopen tracking', exact: true }).click();
+});
+
+test('conversation notes and files persist while AI fails visibly without credentials', async ({ page }) => {
+  await page.goto('/#conversations/sarah');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Note', exact: true }).fill('Bring two portfolio projects.');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Bring two portfolio projects.', { exact: true })).toBeVisible();
+  await page.getByLabel('Upload document', { exact: true }).setInputFiles({
+    name: 'interview-notes.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Portfolio notes'),
+  });
+  await expect(page.getByRole('link', { name: 'interview-notes.txt' })).toBeVisible();
+  const originalDraft = await page.getByRole('textbox', { name: 'Reply to Sarah Mitchell' }).inputValue();
+  await page.getByRole('button', { name: 'Refine with AI', exact: true }).click();
+  await page.getByRole('button', { name: 'Make shorter', exact: true }).click();
+  await expect(page.locator('.toast.error')).toContainText('Missing OPENROUTER_API_KEY');
+  await expect(page.getByRole('textbox', { name: 'Reply to Sarah Mitchell' })).toHaveValue(originalDraft);
+  await page.reload();
+  await expect(page.getByRole('textbox', { name: 'Reply to Sarah Mitchell' })).toHaveValue(originalDraft);
+  await page.getByRole('tab', { name: /AI chat/ }).click();
+  await page.getByRole('button', { name: 'What do I need to do next?', exact: true }).click();
+  await page.getByRole('button', { name: 'Ask AI', exact: true }).click();
+  await expect(page.locator('.toast.error')).toContainText('Missing OPENROUTER_API_KEY');
+  await expect(page.locator('.chat-message.ai')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0);
+});
+
+test('uncertain mail can be classified and unimportant mail stays searchable', async ({ page }) => {
+  await page.goto('/#overview');
+  await page
+    .getByRole('combobox', { name: 'Category for A quick thought about next month' })
+    .selectOption('conversations');
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Needs a category' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'All mail', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Search all mail', exact: true }).fill('winter');
+  await expect(page.getByRole('button', { name: 'Everlane', exact: true })).toBeVisible();
+  await page
+    .getByRole('combobox', { name: 'Category for Early access to our winter sale', exact: true })
+    .selectOption('updates');
+  await expect(
+    page.getByRole('combobox', { name: 'Category for Early access to our winter sale', exact: true }),
+  ).toHaveValue('updates');
+});
+
+test('cases merge reversibly and search finds closed cases', async ({ page, request }) => {
+  await page.goto('/#tasks/payment');
+  await page.getByRole('button', { name: 'Case actions' }).click();
+  await page.getByRole('button', { name: 'Merge with another case' }).click();
+  await page.getByRole('textbox', { name: 'Search cases to merge' }).fill('November invoice');
+  await page.getByRole('radio').check();
+  await page.getByRole('button', { name: 'Merge cases', exact: true }).click();
+  const merged: Bootstrap = await (await request.get('/api/bootstrap')).json();
+  expect(merged.cases.some((c) => c.id === 'invoice')).toBe(false);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  const restored: Bootstrap = await (await request.get('/api/bootstrap')).json();
+  expect(restored.cases.some((c) => c.id === 'invoice')).toBe(true);
+  await page.getByRole('button', { name: 'Search mail' }).click();
+  await page.getByRole('textbox', { name: 'Search messages and cases' }).fill('Oliver');
+  await page.getByRole('button', { name: /Thanks for the introduction/ }).click();
+  await expect(page.getByRole('tab', { name: 'Done', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('button', { name: 'Reopen', exact: true })).toBeVisible();
+});
+
+test('mailbox settings run sync and import for the selected account', async ({ page }) => {
+  await page.route('**/api/bootstrap?*', async (route) => {
+    const response = await route.fetch();
+    const data: Bootstrap = await response.json();
+    data.account.demo = false;
+    data.account.lastSync = '2026-11-30T10:51:00Z';
+    data.account.syncError = 'Reconnect this Gmail account.';
+    data.config.development = false;
+    await route.fulfill({ response, json: data });
+  });
+  await page.route('**/api/accounts/demo/sync', (route) => route.fulfill({ json: { imported: 2 } }));
+  await page.route('**/api/accounts/demo/backfill', (route) => {
+    expect(route.request().postDataJSON()).toEqual({ count: 42 });
+    return route.fulfill({ json: { imported: 42 } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#settings/dev');
+  await expect(page.getByRole('tab', { name: 'DEV', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Mailbox', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(page.getByText(/^Last synced /)).toBeVisible();
+  await expect(page.getByText('Reconnect this Gmail account.', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Sync now', exact: true }).click();
+  await expect(page.getByText('Synced · 2 new messages', { exact: true })).toBeVisible();
+  await page.getByRole('spinbutton', { name: 'Backfill recent unclassified mail' }).fill('42');
+  await page.getByRole('button', { name: 'Import messages', exact: true }).click();
+  await expect(page.getByText('42 messages imported', { exact: true })).toBeVisible();
+});
+
+test('Settings DEV reset clears local mail and classifications', async ({ page, request }, testInfo) => {
+  await page.goto('/#mail');
+  const before: Bootstrap = await (await request.get('/api/bootstrap')).json();
+  expect(before.messages.length).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Manage accounts' }).click();
+  const accounts = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Accounts' }) });
+  await expect(accounts.getByRole('link', { name: 'Add Gmail account' })).toHaveAttribute(
+    'href',
+    '/api/auth/google',
+  );
+  await expect(accounts.getByRole('button', { name: 'Reset local mailbox' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close dialog' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('tab', { name: 'DEV', exact: true }).click();
+  await expect(page).toHaveURL(/#settings\/dev$/);
+  await expect(page.getByRole('tabpanel', { name: 'DEV' })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('settings-dev-desktop.png'), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: testInfo.outputPath('settings-dev-mobile.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Reset local mailbox', exact: true }).click();
+  await expect(page.locator('.toast')).toContainText('Local mail and classifications cleared');
+  const after: Bootstrap = await (await request.get('/api/bootstrap')).json();
+  expect(after.messages).toEqual([]);
+  expect(after.cases).toEqual([]);
+  expect(after.associations).toEqual([]);
+  expect(after.merges).toEqual([]);
+  expect(after.accounts).toHaveLength(before.accounts.length);
+  await page.reload();
+  await expect(page.getByRole('tab', { name: 'DEV', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('button', { name: 'All mail', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Search all mail' })).toBeVisible();
+  expect((await (await request.get('/api/bootstrap')).json()).messages).toEqual([]);
+});

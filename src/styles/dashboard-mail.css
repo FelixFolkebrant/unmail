@@ -1,0 +1,335 @@
+/* Overview and all mail */
+.overview-workspace {
+  gap: 20px;
+}
+.overview-workspace .view-header {
+  min-height: 96px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-bottom: 20px;
+}
+.overview-date {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 10px;
+}
+.overview-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  padding-bottom: 1px;
+}
+.overview-card {
+  padding: 21px 23px 13px;
+}
+.overview-card-heading {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 16px;
+  color: var(--green);
+}
+.overview-card-heading > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.overview-card-heading h2 {
+  font-size: 18px;
+  color: var(--text);
+}
+.count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  font-size: 12px;
+  background: var(--soft);
+  color: var(--green);
+  border-radius: 6px;
+}
+.count-badge.attention {
+  color: var(--amber);
+  background: var(--amber-bg);
+}
+.overview-item {
+  padding: 16px 0;
+  width: 100%;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  text-align: left;
+  min-height: 75px;
+}
+.overview-item:hover strong {
+  color: var(--green);
+}
+.overview-item strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+.overview-item p {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 7px;
+}
+.overview-item > span {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+  margin-top: 2px;
+}
+.overview-view-all {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 0 3px;
+  color: var(--green);
+  font-size: 12px;
+}
+.uncertain-panel {
+  padding: 20px 23px;
+}
+.uncertain-panel > .row-between h2 {
+  font-size: 17px;
+}
+.uncertain-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 30px;
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.uncertain-row > div:first-child {
+  flex: 1;
+}
+.uncertain-row strong {
+  font-size: 12px;
+  font-weight: 500;
+}
+.uncertain-row h3 {
+  font-size: 14px;
+  margin-top: 6px;
+}
+.uncertain-row p {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 6px;
+  line-height: 1.5;
+}
+.uncertain-controls {
+  display: flex;
+  gap: 10px;
+}
+.uncertain-controls select {
+  font-size: 12px;
+}
+.sync-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: var(--amber-bg);
+  color: var(--amber);
+  font-size: 13px;
+}
+.mail-filters {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 16px 0 8px;
+}
+.mail-filters > select {
+  font-size: 12px;
+  min-height: 36px;
+}
+.mail-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  flex: 1;
+}
+.mail-search input {
+  border: 0;
+  padding: 8px 0;
+  background: transparent;
+  width: 100%;
+  font-size: 13px;
+  box-shadow: none;
+}
+.mail-list {
+  flex: 1;
+  overflow: auto;
+  padding: 4px 20px 20px;
+  scrollbar-width: thin;
+}
+.mail-list table {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: fixed;
+}
+.mail-list th {
+  text-align: left;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 18px 8px 12px;
+}
+.mail-list th:first-child {
+  width: 19%;
+}
+.mail-list th:nth-child(2) {
+  width: auto;
+}
+.mail-list th:nth-child(3) {
+  width: 160px;
+}
+.mail-list th:last-child {
+  width: 85px;
+  text-align: right;
+}
+.mail-list td {
+  border-top: 1px solid var(--line);
+  padding: 5px 8px;
+  height: 63px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.mail-list tr:hover td {
+  background: #f7f9f6;
+}
+.mail-list td:last-child {
+  text-align: right;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.mail-from {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  padding: 0;
+  width: 100%;
+  color: var(--text);
+  font-weight: 500;
+  line-height: 1.5;
+}
+.mail-from > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mail-preview {
+  text-align: left;
+  width: 100%;
+  padding: 6px 0;
+  min-width: 0;
+}
+.mail-preview strong {
+  display: block;
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mail-preview span {
+  display: block;
+  color: var(--muted);
+  margin-top: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.category-select {
+  font-size: 11px;
+  border: 0;
+  max-width: 145px;
+  min-width: 113px;
+  padding: 6px 7px;
+  background: #edf2ed;
+  color: var(--green);
+  cursor: pointer;
+}
+.category-select.category-tasks {
+  background: #f4eee4;
+  color: #926526;
+}
+.category-select.category-conversations {
+  background: #eef0f7;
+  color: #666d92;
+}
+.category-select.category-unimportant {
+  background: #f1f2f0;
+  color: #7c8379;
+}
+.category-select.uncertain {
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+.settings-panel {
+  width: min(100%, 620px);
+  padding: clamp(16px, 3vw, 24px);
+  overflow-wrap: anywhere;
+}
+.settings-panel h2 {
+  font-size: 16px;
+  line-height: 1.4;
+}
+.settings-mailbox-header {
+  flex-wrap: wrap;
+}
+.settings-mailbox-header > div {
+  min-width: 0;
+}
+.settings-mailbox-header .muted {
+  margin-top: 5px;
+}
+.settings-panel form {
+  margin-top: 22px;
+}
+.settings-panel label {
+  display: block;
+  margin-bottom: 8px;
+}
+.backfill-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.backfill-controls input {
+  width: 85px;
+}
+.backfill-controls .button {
+  flex: 1;
+  justify-content: center;
+}
+.settings-panel .form-error {
+  color: #a5523c;
+  font-size: 12px;
+  line-height: 1.6;
+  margin-top: 15px;
+}
+.settings-panel .reset-mailbox {
+  margin-top: 14px;
+  color: #a5523c;
+}
+
+.overview-item > .attention-text {
+  color: var(--amber);
+}

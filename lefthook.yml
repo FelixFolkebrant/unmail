@@ -1,0 +1,20 @@
+lefthook: pnpm exec lefthook
+
+pre-commit:
+  jobs:
+    - name: Check staged files
+      script: check.mjs
+      runner: node
+
+commit-msg:
+  jobs:
+    - name: Check commit title
+      script: check.mjs
+      runner: node
+
+pre-push:
+  jobs:
+    - name: Check branches, build, and test
+      script: check.mjs
+      runner: node
+      use_stdin: true

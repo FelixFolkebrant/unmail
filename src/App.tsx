@@ -1,0 +1,97 @@
+import { AlertCircle, LoaderCircle, RotateCcw, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AccountDialog } from './components/AccountDialog';
+import { SearchDialog } from './components/SearchDialog';
+import { Sidebar } from './components/Sidebar';
+import { Button, IconButton } from './components/ui';
+import { AllMail } from './features/AllMail';
+import { Conversations } from './features/Conversations';
+import { Overview } from './features/Overview';
+import { Settings } from './features/Settings';
+import { Tasks } from './features/Tasks';
+import { TrackingView } from './features/Tracking';
+import { Updates } from './features/Updates';
+import { useMobileDetailScroll } from './lib/navigation';
+import { useStore } from './lib/store';
+
+export default function App() {
+  useMobileDetailScroll();
+  const { data, loading, error, page, notices, dismiss, refresh } = useStore();
+  const [search, setSearch] = useState(false);
+  const [account, setAccount] = useState(false);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (
+        ((e.metaKey || e.ctrlKey) && e.key === 'k') ||
+        (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement).tagName))
+      ) {
+        e.preventDefault();
+        setSearch((v) => !v);
+      }
+    };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, []);
+  const view =
+    page === 'tasks' ? (
+      <Tasks />
+    ) : page === 'updates' ? (
+      <Updates />
+    ) : page === 'tracking' ? (
+      <TrackingView />
+    ) : page === 'conversations' ? (
+      <Conversations />
+    ) : page === 'mail' ? (
+      <AllMail />
+    ) : page === 'settings' ? (
+      <Settings key={data?.account.id} />
+    ) : (
+      <Overview />
+    );
+  return (
+    <div className={`app ${page === 'conversations' ? 'conversation-app' : ''}`}>
+      <Sidebar onSearch={() => setSearch(true)} onAccount={() => setAccount(true)} />
+      {loading && !data ? (
+        <div className="app-loading">
+          <LoaderCircle className="spin" size={25} />
+          <span>Loading mailbox…</span>
+        </div>
+      ) : error ? (
+        <div className="app-error">
+          <AlertCircle size={25} />
+          <h2>Couldn’t load your mailbox</h2>
+          <p>{error}</p>
+          <Button onClick={() => void refresh()}>
+            <RotateCcw size={15} />
+            Retry
+          </Button>
+        </div>
+      ) : (
+        view
+      )}
+      {search && <SearchDialog onClose={() => setSearch(false)} />}
+      {account && <AccountDialog onClose={() => setAccount(false)} />}
+      <div className="toast-stack" aria-live="polite">
+        {notices.map((n) => (
+          <div className={`toast ${n.error ? 'error' : ''}`} key={n.id}>
+            <span>{n.text}</span>
+            {n.undo && (
+              <button
+                type="button"
+                onClick={() => {
+                  n.undo?.();
+                  dismiss(n.id);
+                }}
+              >
+                Undo
+              </button>
+            )}
+            <IconButton label="Dismiss notification" onClick={() => dismiss(n.id)}>
+              <X size={15} />
+            </IconButton>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
