@@ -471,15 +471,17 @@
   .overview-layout {
     column-gap: 14px;
   }
-  .digest-stories > button {
-    padding: 16px;
+  .digest-story-link {
+    padding: 16px 42px 16px 16px;
   }
 }
-@media (max-width: 780px) {
+@media (max-width: 900px) {
   .overview-layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
+}
+@media (max-width: 780px) {
   .digest-strip {
     grid-template-columns: 1fr;
   }
@@ -498,17 +500,16 @@
   .delivery-register {
     padding-inline: 5px;
   }
-  .digest-stories,
-  .deliveries {
+  .digest-stories {
     grid-template-columns: 1fr;
-    gap: 0;
   }
-  .digest-stories > button + button {
-    border-left: 0;
-    border-top: 1px solid var(--color-line);
+  .digest-story {
+    border-right: 0;
+    border-bottom: 1px solid var(--color-line);
   }
-  .deliveries button + button {
-    border-top: 1px solid var(--color-line);
+  .digest-more {
+    padding: 12px 16px;
+    text-align: right;
   }
   .correspondence {
     padding-inline: 14px;

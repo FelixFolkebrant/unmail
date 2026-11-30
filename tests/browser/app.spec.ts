@@ -85,6 +85,40 @@ test('overview actions open the selected case and both digest toolbars stay in s
   await expect(list.locator('.update-row')).toHaveCount(4);
 });
 
+test('overview limits update previews and scrolls longer lists', async ({ page }) => {
+  await page.route('**/api/bootstrap?*', async (route) => {
+    const response = await route.fetch();
+    const bootstrap: Bootstrap = await response.json();
+    for (const category of ['conversations', 'tracking', 'tasks'] as const) {
+      const example = bootstrap.cases.find((item) => item.category === category)!;
+      bootstrap.cases.push(
+        ...Array.from({ length: 5 }, (_, index) => ({
+          ...example,
+          id: `${example.id}-preview-${index}`,
+        })),
+      );
+    }
+    await route.fulfill({ response, json: bootstrap });
+  });
+  await page.goto('/#overview');
+  await expect(page.locator('.digest-story')).toHaveCount(3);
+  await expect(page.getByRole('button', { name: '1 more update' })).toBeVisible();
+  for (const selector of ['.conversation-preview', '.deliveries', '.task-preview']) {
+    const dimensions = await page.locator(selector).evaluate((element) => ({
+      height: element.clientHeight,
+      scrollHeight: element.scrollHeight,
+      rowHeight: element.firstElementChild!.getBoundingClientRect().height,
+    }));
+    expect(dimensions.height).toBe(dimensions.rowHeight * 4);
+    expect(dimensions.scrollHeight).toBeGreaterThan(dimensions.height);
+  }
+  await page.getByRole('button', { name: 'Mark 4 pull requests merged seen' }).click();
+  await expect(page.getByRole('button', { name: '1 more update' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Mark 4 pull requests merged seen' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.getByRole('button', { name: '1 more update' })).toBeVisible();
+});
+
 test('tasks complete, undo, snooze, persist, and unsnooze', async ({ page }) => {
   await page.goto('/#tasks/payment');
   await page.getByRole('button', { name: 'Mark complete', exact: true }).click();
