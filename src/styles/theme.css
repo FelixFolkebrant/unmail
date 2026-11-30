@@ -1,0 +1,41 @@
+@theme static {
+  --color-*: initial;
+  --color-paper: #fff;
+  --color-subtle: #fafafa;
+  --color-soft: #f2f2f4;
+  --color-selected: #f4f4f4;
+  --color-line: #e1e2e5;
+  --color-line-strong: #d8dce3;
+
+  --color-text: #5c5c5c;
+  --color-muted: #737373;
+  --color-faint: #9b9b9b;
+  --color-icon: #696969;
+  --color-slate: #888c98;
+  --color-ink: #232d3f;
+  --color-ink-hover: #141c2c;
+  --color-progress: #697389;
+
+  --color-art-blue: #002fff;
+  --color-art-shade: #111727;
+  --color-scrim: #171d2d58;
+  --color-profile: #ff00ae;
+
+  --color-warning: #965c17;
+  --color-warning-soft: #f8f0e3;
+  --color-danger: #a5523c;
+  --color-danger-line: #e6cab7;
+
+  --color-conversation: #666d92;
+  --color-conversation-soft: #eef0f7;
+  --color-reply-soft: #eceef3;
+
+  --color-avatar-blue: #455a66;
+  --color-avatar-blue-soft: #e3ebef;
+  --color-avatar-sand: #6a513a;
+  --color-avatar-sand-soft: #f1e8db;
+  --color-avatar-slate: #515d75;
+  --color-avatar-slate-soft: #e4e8f0;
+  --color-avatar-violet: #625374;
+  --color-avatar-violet-soft: #eae4ef;
+}

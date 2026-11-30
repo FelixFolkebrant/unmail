@@ -193,18 +193,9 @@ interface ViewToolsProps {
   onFilter?: (filters: Filters) => void;
   items?: Case[];
   allowSnoozed?: boolean;
-  light?: boolean;
 }
 
-export function ViewTools({
-  sort,
-  onSort,
-  filters,
-  onFilter,
-  items = [],
-  allowSnoozed,
-  light,
-}: ViewToolsProps) {
+export function ViewTools({ sort, onSort, filters, onFilter, items = [], allowSnoozed }: ViewToolsProps) {
   const activeFilters = filters && (filters.query || filters.source || filters.snoozed);
   return (
     <div className="header-tools">
@@ -228,7 +219,7 @@ export function ViewTools({
               onClick={toggle}
               className={activeFilters ? 'filter-active' : ''}
             >
-              <img src={light ? '/icons/filter-light.svg' : '/icons/filter.svg'} alt="" />
+              <span className="interface-icon icon-filter" aria-hidden="true" />
             </IconButton>
           )}
         >
@@ -292,7 +283,7 @@ export function ViewHeader({
           <h1>{title}</h1>
           {count && <p className="header-count">{count}</p>}
         </div>
-        <ViewTools {...tools} light />
+        <ViewTools {...tools} />
       </div>
       {children}
     </header>

@@ -1,6 +1,6 @@
 <svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg"><title>Updates</title>
 <g id="Updates &#194;&#183; 4">
-<path id="Vector" d="M23.3329 14.0002C23.3329 19.1549 19.1542 23.3336 13.9995 23.3336C8.84489 23.3336 4.66621 19.1549 4.66621 14.0002C4.66621 8.84557 8.84489 4.66689 13.9995 4.66689C19.1542 4.66689 23.3329 8.84557 23.3329 14.0002Z" stroke-width="2.24" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
-<path id="Vector_2" d="M14 8.16689V14.0002L17.5 16.3336" stroke-width="2.24" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
+<path id="Vector" d="M23.3329 14.0002C23.3329 19.1549 19.1542 23.3336 13.9995 23.3336C8.84489 23.3336 4.66621 19.1549 4.66621 14.0002C4.66621 8.84557 8.84489 4.66689 13.9995 4.66689C19.1542 4.66689 23.3329 8.84557 23.3329 14.0002Z" stroke-width="2.24" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>
+<path id="Vector_2" d="M14 8.16689V14.0002L17.5 16.3336" stroke-width="2.24" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/>
 </g>
 </svg>
