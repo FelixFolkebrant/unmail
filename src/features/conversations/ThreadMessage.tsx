@@ -23,7 +23,11 @@ export function ThreadMessage({
   const [fullMailOpen, setFullMailOpen] = useState(false);
   const preview = useMemo(() => previewFor(message), [message, previewFor]);
   return (
-    <article className={`thread-message ${message.outgoing ? 'outgoing' : 'incoming'}`}>
+    <article
+      id={`thread-message-${message.id}`}
+      className={`thread-message ${message.outgoing ? 'outgoing' : 'incoming'}`}
+      tabIndex={-1}
+    >
       {!message.outgoing && (
         <SenderAvatar name={sender} email={message.fromEmail} className="message-avatar" />
       )}

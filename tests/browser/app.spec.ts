@@ -150,7 +150,12 @@ test('sender photos appear across mail views with initials for missing or broken
   await page.route(broken, (route) => route.abort());
   await page.goto('/#conversations/sarah');
   await expect(page.locator('.conversation-row.selected img')).toHaveJSProperty('naturalWidth', 32);
-  await expect(page.locator('.contact-avatar img')).toHaveJSProperty('naturalWidth', 32);
+  await expect(
+    page
+      .getByRole('complementary', { name: 'Conversation context' })
+      .getByRole('button', { name: sarah.who })
+      .locator('img'),
+  ).toHaveJSProperty('naturalWidth', 32);
   await expect(page.locator('.thread-message.incoming img').last()).toHaveJSProperty('naturalWidth', 32);
   const failedPhoto = page.waitForEvent('requestfailed', { predicate: (failed) => failed.url() === broken });
   await page.goto('/#updates/github');
