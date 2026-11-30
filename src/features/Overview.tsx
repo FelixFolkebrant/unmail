@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight, CheckSquare2, Clock3, MessageCircle, Package } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Package } from 'lucide-react';
 import { useState } from 'react';
 import {
   type Case,
@@ -8,8 +8,9 @@ import {
   isClosed,
   isSnoozed,
 } from '../../shared/types';
-import { Button, Empty, ViewHeader } from '../components/ui';
-import { due, relative, todayLabel } from '../lib/format';
+import { SenderAvatar } from '../components/SenderAvatar';
+import { Button, CheckBox, ViewHeader } from '../components/ui';
+import { due, needsAttention, relative, sortCases, todayLabel } from '../lib/format';
 import { ignoreError, useStore } from '../lib/store';
 
 function UncertainRow({ item }: { item: Case }) {
@@ -61,41 +62,39 @@ function UncertainRow({ item }: { item: Case }) {
     </div>
   );
 }
+function SectionTitle({ category, count }: { category: Exclude<Category, 'unimportant'>; count: number }) {
+  const { navigate } = useStore();
+  return (
+    <h2 className="overview-section-title">
+      <button type="button" onClick={() => navigate(category)}>
+        {categoryLabels[category]} <small>{count}</small>
+        <ArrowUpRight size={17} />
+      </button>
+    </h2>
+  );
+}
+
 export function Overview() {
-  const { data, navigate } = useStore();
+  const { data, navigate, patch } = useStore();
   const cases = data?.cases || [];
   const active = cases.filter((c) => !isClosed(c) && !isSnoozed(c) && c.status !== 'uncertain');
   const uncertain = cases.filter((c) => c.status === 'uncertain');
-  const groups: { category: Exclude<Category, 'unimportant'>; icon: typeof Clock3; items: Case[] }[] = [
-    {
-      category: 'tasks',
-      icon: CheckSquare2,
-      items: active
-        .filter((c) => c.category === 'tasks')
-        .sort((a, b) => (a.dueAt || '9999').localeCompare(b.dueAt || '9999')),
-    },
-    {
-      category: 'tracking',
-      icon: Package,
-      items: active
-        .filter((c) => c.category === 'tracking')
-        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
-    },
-    {
-      category: 'updates',
-      icon: Clock3,
-      items: active
-        .filter((c) => c.category === 'updates' && c.status === 'unseen')
-        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
-    },
-    {
-      category: 'conversations',
-      icon: MessageCircle,
-      items: active
-        .filter((c) => c.category === 'conversations')
-        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
-    },
-  ];
+  const tasks = sortCases(
+    active.filter((c) => c.category === 'tasks'),
+    'priority',
+  );
+  const tracking = sortCases(
+    active.filter((c) => c.category === 'tracking'),
+    'priority',
+  );
+  const updates = sortCases(
+    active.filter((c) => c.category === 'updates' && c.status === 'unseen'),
+    'latest',
+  );
+  const conversations = sortCases(
+    active.filter((c) => c.category === 'conversations'),
+    'latest',
+  );
   return (
     <main className="workspace overview-workspace">
       <ViewHeader title="Overview">
@@ -110,6 +109,88 @@ export function Overview() {
           </Button>
         </div>
       )}
+      <div className="overview-layout">
+        <section className="agenda">
+          <SectionTitle category="tasks" count={tasks.length} />
+          {tasks.slice(0, 4).map((item) => (
+            <div className="agenda-row" key={item.id}>
+              <CheckBox
+                checked={false}
+                label={`Complete ${item.title}`}
+                onChange={() =>
+                  void patch(item, { status: 'completed' }, 'Task completed').catch(ignoreError)
+                }
+              />
+              <button type="button" onClick={() => navigate('tasks', item.id)}>
+                <span>
+                  <strong>{item.title}</strong>
+                  <small>{item.who}</small>
+                </span>
+                <small className={needsAttention(item) ? 'attention-text' : ''}>{due(item.dueAt)}</small>
+              </button>
+            </div>
+          ))}
+          {!tasks.length && <p className="quiet-empty">No open tasks</p>}
+        </section>
+        <section className="correspondence">
+          <SectionTitle category="conversations" count={conversations.length} />
+          {conversations.slice(0, 3).map((item) => (
+            <button
+              type="button"
+              key={item.id}
+              className="correspondent"
+              onClick={() => navigate('conversations', item.id)}
+            >
+              <SenderAvatar name={item.who} email={item.email} />
+              <span>
+                <strong>{item.who}</strong>
+                <small>{item.title}</small>
+              </span>
+              <small>{item.status === 'waiting' ? 'Waiting' : 'To reply'}</small>
+            </button>
+          ))}
+          {!conversations.length && <p className="quiet-empty">No open conversations</p>}
+        </section>
+        <section className="digest-strip">
+          <div className="digest-cover painted">
+            <SectionTitle category="updates" count={updates.length} />
+          </div>
+          <div className="digest-stories">
+            {updates.slice(0, 3).map((item) => (
+              <button type="button" key={item.id} onClick={() => navigate('updates', item.id)}>
+                <small>{item.who}</small>
+                <strong>{item.title}</strong>
+                <p>{item.summary}</p>
+              </button>
+            ))}
+            {!updates.length && <p className="quiet-empty">No unseen updates</p>}
+          </div>
+        </section>
+        <section className="delivery-register">
+          <SectionTitle category="tracking" count={tracking.length} />
+          <div className="deliveries">
+            {tracking.slice(0, 3).map((item) => (
+              <button type="button" key={item.id} onClick={() => navigate('tracking', item.id)}>
+                <small>
+                  <Package size={15} />
+                  {item.tracking?.carrier || item.source}
+                </small>
+                <strong>{item.title}</strong>
+                <span className="stage-track" aria-hidden="true">
+                  {item.tracking?.stages.map((stage, i, stages) => (
+                    <i
+                      key={stage}
+                      className={i <= stages.indexOf(item.tracking?.stage || '') ? 'reached' : ''}
+                    />
+                  ))}
+                </span>
+                <span>{item.tracking?.stage || item.kind}</span>
+              </button>
+            ))}
+          </div>
+          {!tracking.length && <p className="quiet-empty">No open tracking</p>}
+        </section>
+      </div>
       {uncertain.length > 0 && (
         <section className="panel uncertain-panel">
           <div className="row-between">
@@ -121,58 +202,6 @@ export function Overview() {
           ))}
         </section>
       )}
-      <div className="overview-grid">
-        {groups.map(({ category, icon: Icon, items }) => (
-          <section className="panel overview-card" key={category}>
-            <button type="button" className="overview-card-heading" onClick={() => navigate(category)}>
-              <div>
-                <Icon size={20} />
-                <h2>{categoryLabels[category]}</h2>
-                <span className="count-badge">{items.length}</span>
-              </div>
-              <ArrowUpRight size={20} />
-            </button>
-            {items.length ? (
-              items.slice(0, 3).map((item) => (
-                <button
-                  type="button"
-                  className="overview-item"
-                  key={item.id}
-                  onClick={() => navigate(category, item.id)}
-                >
-                  <div>
-                    <strong>{item.title}</strong>
-                    <p>{item.who}</p>
-                  </div>
-                  <span
-                    className={
-                      category === 'tracking' && item.tracking?.stage === 'Ready for pickup'
-                        ? 'attention-text'
-                        : ''
-                    }
-                  >
-                    {category === 'tasks'
-                      ? due(item.dueAt)
-                      : category === 'tracking'
-                        ? item.tracking?.stage
-                        : category === 'conversations'
-                          ? item.status === 'waiting'
-                            ? 'Waiting'
-                            : 'To reply'
-                          : relative(item.updatedAt)}
-                  </span>
-                </button>
-              ))
-            ) : (
-              <Empty title={`No ${category === 'updates' ? 'unseen updates' : `open ${category}`}`} />
-            )}
-            <button type="button" className="overview-view-all" onClick={() => navigate(category)}>
-              View {categoryLabels[category].toLowerCase()}
-              <ArrowRight size={15} />
-            </button>
-          </section>
-        ))}
-      </div>
     </main>
   );
 }

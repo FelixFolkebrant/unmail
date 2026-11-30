@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Filter, Inbox, LoaderCircle, X } from 'lucide-react';
+import { Check, Inbox, LoaderCircle, X } from 'lucide-react';
 import { type ButtonHTMLAttributes, type ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Case } from '../../shared/types';
@@ -186,101 +186,113 @@ export function filterItems(items: Case[], filters: Filters) {
       (!filters.source || i.source === filters.source),
   );
 }
-export function ViewHeader({
-  title,
-  count,
-  children,
-  sort,
-  onSort,
-  filters,
-  onFilter,
-  items = [],
-  allowSnoozed = false,
-}: {
-  title: string;
-  count?: string;
-  children?: ReactNode;
+interface ViewToolsProps {
   sort?: Sort;
   onSort?: (s: Sort) => void;
   filters?: Filters;
   onFilter?: (filters: Filters) => void;
   items?: Case[];
   allowSnoozed?: boolean;
-}) {
+  light?: boolean;
+}
+
+export function ViewTools({
+  sort,
+  onSort,
+  filters,
+  onFilter,
+  items = [],
+  allowSnoozed,
+  light,
+}: ViewToolsProps) {
   const activeFilters = filters && (filters.query || filters.source || filters.snoozed);
   return (
-    <header className={`view-header panel ${count ? 'with-count' : ''}`}>
+    <div className="header-tools">
+      {onSort && (
+        <label className="sort-select">
+          <span className="sr-only">Sort items</span>
+          <select aria-label="Sort items" value={sort} onChange={(e) => onSort(e.target.value as Sort)}>
+            <option value="priority">Sort by priority</option>
+            <option value="latest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="name">Sort by name</option>
+          </select>
+        </label>
+      )}
+      {filters && onFilter && (
+        <Popover
+          trigger={(toggle, open) => (
+            <IconButton
+              label="Filter items"
+              aria-expanded={open}
+              onClick={toggle}
+              className={activeFilters ? 'filter-active' : ''}
+            >
+              <img src={light ? '/icons/filter-light.svg' : '/icons/filter.svg'} alt="" />
+            </IconButton>
+          )}
+        >
+          <div className="filter-form">
+            <label>
+              Search
+              <input
+                value={filters.query}
+                onChange={(e) => onFilter({ ...filters, query: e.target.value })}
+                placeholder="Filter items…"
+              />
+            </label>
+            <label>
+              Source
+              <select
+                value={filters.source}
+                onChange={(e) => onFilter({ ...filters, source: e.target.value })}
+              >
+                <option value="">All sources</option>
+                {[...new Set(items.map((i) => i.source))].filter(Boolean).map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+            {allowSnoozed && (
+              <label className="inline-label">
+                <input
+                  type="checkbox"
+                  checked={filters.snoozed}
+                  onChange={(e) => onFilter({ ...filters, snoozed: e.target.checked })}
+                />
+                Show snoozed
+              </label>
+            )}
+            {activeFilters && (
+              <Button variant="ghost" onClick={() => onFilter(emptyFilters)}>
+                Clear filters
+              </Button>
+            )}
+          </div>
+        </Popover>
+      )}
+    </div>
+  );
+}
+
+export function ViewHeader({
+  title,
+  count,
+  children,
+  ...tools
+}: ViewToolsProps & {
+  title: string;
+  count?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <header className={`view-header painted ${count ? 'with-count' : ''}`}>
       <div className="header-top">
         <div>
           <h1>{title}</h1>
           {count && <p className="header-count">{count}</p>}
         </div>
-        <div className="header-tools">
-          {onSort && (
-            <label className="sort-select">
-              <span className="sr-only">Sort items</span>
-              <select aria-label="Sort items" value={sort} onChange={(e) => onSort(e.target.value as Sort)}>
-                <option value="priority">Sort by priority</option>
-                <option value="latest">Newest first</option>
-                <option value="oldest">Oldest first</option>
-                <option value="name">Sort by name</option>
-              </select>
-              <ChevronDown size={14} />
-            </label>
-          )}
-          {filters && onFilter && (
-            <Popover
-              trigger={(toggle, open) => (
-                <IconButton
-                  label="Filter items"
-                  aria-expanded={open}
-                  onClick={toggle}
-                  className={activeFilters ? 'filter-active' : ''}
-                >
-                  <Filter size={20} />
-                </IconButton>
-              )}
-            >
-              <div className="filter-form">
-                <label>
-                  Search
-                  <input
-                    value={filters.query}
-                    onChange={(e) => onFilter({ ...filters, query: e.target.value })}
-                    placeholder="Filter items…"
-                  />
-                </label>
-                <label>
-                  Source
-                  <select
-                    value={filters.source}
-                    onChange={(e) => onFilter({ ...filters, source: e.target.value })}
-                  >
-                    <option value="">All sources</option>
-                    {[...new Set(items.map((i) => i.source))].filter(Boolean).map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
-                </label>
-                {allowSnoozed && (
-                  <label className="inline-label">
-                    <input
-                      type="checkbox"
-                      checked={filters.snoozed}
-                      onChange={(e) => onFilter({ ...filters, snoozed: e.target.checked })}
-                    />
-                    Show snoozed
-                  </label>
-                )}
-                {activeFilters && (
-                  <Button variant="ghost" onClick={() => onFilter(emptyFilters)}>
-                    Clear filters
-                  </Button>
-                )}
-              </div>
-            </Popover>
-          )}
-        </div>
+        <ViewTools {...tools} light />
       </div>
       {children}
     </header>

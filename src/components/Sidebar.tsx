@@ -1,13 +1,3 @@
-import {
-  Archive,
-  CheckSquare2,
-  Clock3,
-  LayoutGrid,
-  MessageCircle,
-  Package,
-  Search,
-  Settings,
-} from 'lucide-react';
 import type { Page } from '../../shared/types';
 import { isClosed, isSnoozed } from '../../shared/types';
 import { useStore } from '../lib/store';
@@ -15,35 +5,30 @@ import { useStore } from '../lib/store';
 export function Sidebar({ onSearch, onAccount }: { onSearch: () => void; onAccount: () => void }) {
   const { data, page, navigate } = useStore();
   const cases = data?.cases.filter((c) => !isClosed(c) && !isSnoozed(c) && c.status !== 'uncertain') || [];
-  const links: { page: Page; label: string; icon: typeof LayoutGrid; count: number }[] = [
+  const links: { page: Page; label: string; count: number }[] = [
     {
       page: 'overview',
       label: 'Overview',
-      icon: LayoutGrid,
       count: cases.filter((c) => c.category !== 'unimportant' && c.status !== 'seen').length,
     },
     {
       page: 'updates',
       label: 'Updates',
-      icon: Clock3,
       count: cases.filter((c) => c.category === 'updates' && c.status === 'unseen').length,
     },
     {
       page: 'tasks',
       label: 'Tasks',
-      icon: CheckSquare2,
       count: cases.filter((c) => c.category === 'tasks').length,
     },
     {
       page: 'tracking',
       label: 'Tracking',
-      icon: Package,
       count: cases.filter((c) => c.category === 'tracking').length,
     },
     {
       page: 'conversations',
       label: 'Conversations',
-      icon: MessageCircle,
       count: cases.filter((c) => c.category === 'conversations').length,
     },
   ];
@@ -56,7 +41,8 @@ export function Sidebar({ onSearch, onAccount }: { onSearch: () => void; onAccou
         title="Unmail"
         onClick={() => navigate('overview')}
       >
-        <img src="/favicon.svg" alt="" />
+        <img src="/icons/mark.svg" alt="" />
+        <img src="/icons/monogram.svg" alt="" />
       </button>
       <button
         type="button"
@@ -65,10 +51,10 @@ export function Sidebar({ onSearch, onAccount }: { onSearch: () => void; onAccou
         aria-label="Search mail"
         onClick={onSearch}
       >
-        <Search size={21} />
+        <img src="/icons/search.svg" alt="" />
       </button>
       <nav aria-label="Main navigation">
-        {links.map(({ icon: Icon, ...link }) => (
+        {links.map((link) => (
           <button
             type="button"
             key={link.page}
@@ -78,7 +64,7 @@ export function Sidebar({ onSearch, onAccount }: { onSearch: () => void; onAccou
             aria-current={page === link.page ? 'page' : undefined}
             onClick={() => navigate(link.page)}
           >
-            <Icon size={20} strokeWidth={1.8} />
+            <img src={`/icons/${link.page}.svg`} alt="" />
             <span>{link.count || ''}</span>
           </button>
         ))}
@@ -89,7 +75,7 @@ export function Sidebar({ onSearch, onAccount }: { onSearch: () => void; onAccou
           aria-label="All mail"
           onClick={() => navigate('mail')}
         >
-          <Archive size={20} strokeWidth={1.8} />
+          <img src="/icons/archive.svg" alt="" />
         </button>
       </nav>
       <div className="sidebar-bottom">
@@ -100,7 +86,7 @@ export function Sidebar({ onSearch, onAccount }: { onSearch: () => void; onAccou
           aria-label="Settings"
           onClick={() => navigate('settings')}
         >
-          <Settings size={21} />
+          <img src="/icons/settings.svg" alt="" />
         </button>
         <button
           type="button"

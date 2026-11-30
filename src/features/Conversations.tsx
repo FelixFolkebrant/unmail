@@ -42,7 +42,7 @@ export function Conversations() {
       className={`conversations-workspace ${selectedId ? 'thread-selected' : ''} ${contextOpen ? 'with-context' : ''}`}
     >
       <section className="conversation-list">
-        <header>
+        <header className="painted">
           <div className="row-between">
             <h1>Conversations</h1>
             <Popover

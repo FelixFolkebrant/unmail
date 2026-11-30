@@ -192,7 +192,7 @@ export function TrackingView() {
                       {item.context && ` · ${item.context}`}
                     </p>
                     <div className="row-between">
-                      <span className={pickup ? 'attention-text' : 'green'}>
+                      <span className={pickup ? 'attention-text' : 'ink'}>
                         {isClosed(item) ? 'Resolved' : item.tracking?.stage || item.summary}
                       </span>
                       {item.tracking?.deadline && (
