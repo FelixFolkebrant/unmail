@@ -2,30 +2,18 @@ import type { Page } from '../../shared/types';
 import { isClosed, isSnoozed } from '../../shared/types';
 import { useStore } from '../lib/store';
 
-export function Sidebar({ onSearch, onAccount }: { onSearch: () => void; onAccount: () => void }) {
+export function Sidebar({ onAccount }: { onAccount: () => void }) {
   const { data, page, navigate } = useStore();
   const cases = data?.cases.filter((c) => !isClosed(c) && !isSnoozed(c) && c.status !== 'uncertain') || [];
-  const links: { page: Page; label: string; count: number }[] = [
-    {
-      page: 'overview',
-      label: 'Overview',
-      count: cases.filter((c) => c.category !== 'unimportant' && c.status !== 'seen').length,
-    },
+  const links: { page: Page; label: string; count?: number }[] = [
+    { page: 'overview', label: 'Overview' },
     {
       page: 'updates',
       label: 'Updates',
       count: cases.filter((c) => c.category === 'updates' && c.status === 'unseen').length,
     },
-    {
-      page: 'tasks',
-      label: 'Tasks',
-      count: cases.filter((c) => c.category === 'tasks').length,
-    },
-    {
-      page: 'tracking',
-      label: 'Tracking',
-      count: cases.filter((c) => c.category === 'tracking').length,
-    },
+    { page: 'tasks', label: 'Tasks', count: cases.filter((c) => c.category === 'tasks').length },
+    { page: 'tracking', label: 'Tracking', count: cases.filter((c) => c.category === 'tracking').length },
     {
       page: 'conversations',
       label: 'Conversations',
@@ -44,15 +32,6 @@ export function Sidebar({ onSearch, onAccount }: { onSearch: () => void; onAccou
         <span className="interface-icon icon-mark" aria-hidden="true" />
         <span className="interface-icon icon-monogram" aria-hidden="true" />
       </button>
-      <button
-        type="button"
-        className="nav-search"
-        title="Search (⌘K)"
-        aria-label="Search mail"
-        onClick={onSearch}
-      >
-        <span className="interface-icon icon-search" aria-hidden="true" />
-      </button>
       <nav aria-label="Main navigation">
         {links.map((link) => (
           <button
@@ -69,9 +48,11 @@ export function Sidebar({ onSearch, onAccount }: { onSearch: () => void; onAccou
               style={{ maskImage: `url(/icons/${link.page}.svg)` }}
               aria-hidden="true"
             />
-            <span className="nav-count">{link.count || ''}</span>
+            {link.count !== undefined && <span className="nav-count">{link.count || ''}</span>}
           </button>
         ))}
+      </nav>
+      <div className="sidebar-bottom">
         <button
           type="button"
           className={`nav-item mail-nav ${page === 'mail' ? 'active' : ''}`}
@@ -81,8 +62,7 @@ export function Sidebar({ onSearch, onAccount }: { onSearch: () => void; onAccou
         >
           <span className="interface-icon icon-archive" aria-hidden="true" />
         </button>
-      </nav>
-      <div className="sidebar-bottom">
+        <div className="sidebar-divider" />
         <button
           type="button"
           className={`nav-item ${page === 'settings' ? 'active' : ''}`}

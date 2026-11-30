@@ -4,7 +4,16 @@ import type { Case } from '../../shared/types';
 import { isClosed, isSnoozed } from '../../shared/types';
 import { CaseMenu, OriginalButton, SnoozeDialog } from '../components/CaseActions';
 import { MailBody } from '../components/MailBody';
-import { Button, CheckBox, Empty, emptyFilters, filterItems, Tabs, ViewHeader } from '../components/ui';
+import {
+  Button,
+  CheckBox,
+  Empty,
+  emptyFilters,
+  filterItems,
+  Tabs,
+  ViewHeader,
+  ViewTools,
+} from '../components/ui';
 import {
   due,
   fullTime,
@@ -179,16 +188,7 @@ export function Tasks() {
     );
   return (
     <main className="workspace">
-      <ViewHeader
-        title="Tasks"
-        count={`${open.length} ${open.length === 1 ? 'task' : 'tasks'}`}
-        sort={sort}
-        onSort={setSort}
-        filters={filters}
-        onFilter={setFilters}
-        items={all}
-        allowSnoozed
-      >
+      <ViewHeader title="Tasks" count={`${open.length} ${open.length === 1 ? 'task' : 'tasks'}`}>
         <Tabs
           value={tab}
           onChange={setTab}
@@ -200,6 +200,16 @@ export function Tasks() {
       </ViewHeader>
       <div className="split-layout">
         <div className="panel list-panel tasks-list">
+          <div className="group-heading row-between list-tools">
+            <ViewTools
+              sort={sort}
+              onSort={setSort}
+              filters={filters}
+              onFilter={setFilters}
+              items={all}
+              allowSnoozed
+            />
+          </div>
           {!items.length ? (
             <Empty
               title={

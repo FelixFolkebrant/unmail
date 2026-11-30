@@ -60,7 +60,83 @@ test('reference screens render on desktop and mobile without horizontal overflow
   expect(errors).toEqual([]);
 });
 
-test('overview actions open the selected case and both digest toolbars stay in sync', async ({ page }) => {
+test('overview keeps Conversations, Tracking, and Tasks above the Updates row', async ({ page }) => {
+  await page.goto('/#overview');
+  await expect(page.locator('.app-loading')).toHaveCount(0);
+  for (const width of [2000, 1440, 1000, 900, 390]) {
+    await page.setViewportSize({ width, height: 960 });
+    const sections = await page
+      .locator('.overview-layout > section')
+      .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().toJSON()));
+    const [conversations, tracking, tasks, updates] = sections;
+    if (width > 900) {
+      expect(conversations.y).toBe(tracking.y);
+      expect(tracking.y).toBe(tasks.y);
+      expect(conversations.right).toBeLessThan(tracking.x);
+      expect(tracking.right).toBeLessThan(tasks.x);
+      expect(updates.y).toBeGreaterThanOrEqual(Math.max(conversations.bottom, tracking.bottom, tasks.bottom));
+      expect(updates.x).toBe(conversations.x);
+      expect(updates.right).toBe(tasks.right);
+    } else {
+      for (let index = 1; index < sections.length; index++) {
+        expect(sections[index].y).toBeGreaterThanOrEqual(sections[index - 1].bottom);
+      }
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
+
+test('overview search finds and opens closed cases', async ({ page }) => {
+  await page.goto('/#overview');
+  const search = page.getByRole('textbox', { name: 'Search messages and cases' });
+  await search.fill('Oliver');
+  await page.getByRole('button', { name: /Thanks for the introduction/ }).click();
+  await expect(page.getByRole('tab', { name: 'Done', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('button', { name: 'Reopen', exact: true })).toBeVisible();
+});
+
+test('overview search replaces the dashboard until cleared or dismissed', async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 960 });
+    await page.goto('/#overview');
+    const search = page.getByRole('textbox', { name: 'Search messages and cases' });
+    const results = page.getByRole('region', { name: 'Search results' });
+    const overview = page.locator('.overview-layout');
+    const uncertain = page.getByRole('heading', { name: 'Needs a category' });
+    await search.focus();
+    await expect(overview).toBeVisible();
+    await expect(results).toHaveCount(0);
+
+    await search.fill('Oliver');
+    await expect(results.getByRole('button', { name: /Thanks for the introduction/ })).toBeVisible();
+    await expect(overview).toHaveCount(0);
+    await expect(uncertain).toHaveCount(0);
+    await search.press('Tab');
+    await expect(results).toBeVisible();
+
+    await page.getByRole('button', { name: 'Clear search', exact: true }).click();
+    await expect(search).toHaveValue('');
+    await expect(search).toBeFocused();
+    await expect(overview).toBeVisible();
+    await expect(uncertain).toBeVisible();
+    await expect(results).toHaveCount(0);
+
+    await search.fill('no-matching-mail-12345');
+    await expect(results.getByText('No matching mail')).toBeVisible();
+    await expect(overview).toHaveCount(0);
+    await search.press('Escape');
+    await expect(search).toHaveValue('');
+    await expect(search).toBeFocused();
+    await expect(overview).toBeVisible();
+    await search.fill('   ');
+    await expect(overview).toBeVisible();
+    await expect(results).toHaveCount(0);
+    await page.getByRole('button', { name: 'Clear search', exact: true }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
+
+test('overview actions open the selected case and updates tools filter the list', async ({ page }) => {
   await page.goto('/#overview');
   const task = page.getByRole('checkbox', { name: 'Complete Update your payment method', exact: true });
   await task.focus();
@@ -71,18 +147,35 @@ test('overview actions open the selected case and both digest toolbars stay in s
 
   await page.getByRole('button', { name: /GitHub 4 pull requests merged/ }).click();
   await expect(page).toHaveURL(/#updates\/github$/);
-  const header = page.locator('.view-header');
   const list = page.locator('.updates-list');
+  await expect(page.getByRole('combobox', { name: 'Sort items' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Filter items' })).toHaveCount(1);
   await list.getByRole('combobox', { name: 'Sort items' }).selectOption('name');
-  await expect(header.getByRole('combobox', { name: 'Sort items' })).toHaveValue('name');
-  await header.getByRole('button', { name: 'Filter items' }).click();
-  await header.getByPlaceholder('Filter items…').fill('receipts');
+  await expect(list.getByRole('combobox', { name: 'Sort items' })).toHaveValue('name');
+  await list.getByRole('button', { name: 'Filter items' }).click();
+  await list.getByPlaceholder('Filter items…').fill('receipts');
   await page.keyboard.press('Escape');
   await expect(list.locator('.update-row')).toHaveCount(1);
   await list.getByRole('button', { name: 'Filter items' }).click();
   await expect(list.getByPlaceholder('Filter items…')).toHaveValue('receipts');
   await list.getByRole('button', { name: 'Clear filters' }).click();
   await expect(list.locator('.update-row')).toHaveCount(4);
+});
+
+test('case views place one working set of tools in the list', async ({ page }) => {
+  for (const view of ['tasks', 'tracking', 'updates']) {
+    await page.goto(`/#${view}`);
+    const list = page.locator(`.${view}-list`);
+    const sort = page.getByRole('combobox', { name: 'Sort items' });
+    const filter = page.getByRole('button', { name: 'Filter items' });
+    await expect(sort).toHaveCount(1);
+    await expect(filter).toHaveCount(1);
+    await expect(list.getByRole('combobox', { name: 'Sort items' })).toBeVisible();
+    await sort.selectOption('name');
+    await expect(sort).toHaveValue('name');
+    await filter.click();
+    await expect(list.getByPlaceholder('Filter items…')).toBeVisible();
+  }
 });
 
 test('overview limits update previews and scrolls longer lists', async ({ page }) => {
@@ -404,7 +497,7 @@ test('cases merge reversibly and search finds closed cases', async ({ page, requ
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   const restored: Bootstrap = await (await request.get('/api/bootstrap')).json();
   expect(restored.cases.some((c) => c.id === 'invoice')).toBe(true);
-  await page.getByRole('button', { name: 'Search mail' }).click();
+  await page.keyboard.press('Control+k');
   await page.getByRole('textbox', { name: 'Search messages and cases' }).fill('Oliver');
   await page.getByRole('button', { name: /Thanks for the introduction/ }).click();
   await expect(page.getByRole('tab', { name: 'Done', exact: true })).toHaveAttribute('aria-selected', 'true');

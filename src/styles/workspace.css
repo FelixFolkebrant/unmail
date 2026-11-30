@@ -211,11 +211,11 @@
 .updates-list {
   padding: 10px 12px;
 }
-.updates-list > .group-heading {
+.list-panel > .list-tools {
   margin: 0 4px 10px;
   min-height: 36px;
 }
-.updates-list .header-tools {
+.list-tools .header-tools {
   margin-left: auto;
 }
 .updates-list .group-heading .button {
@@ -363,7 +363,7 @@
   color: var(--color-muted);
   font-size: 13px;
 }
-.tracking-list .group-heading {
+.tracking-list .group-heading:not(.list-tools) {
   margin-top: 11px;
   margin-bottom: 22px;
 }
@@ -393,10 +393,6 @@
   place-items: center;
   border-radius: 7px;
   font-size: 20px;
-}
-.tracking-icon.attention {
-  color: var(--color-warning);
-  background: var(--color-warning-soft);
 }
 .tracking-row-body {
   border-bottom: 1px solid var(--color-line);

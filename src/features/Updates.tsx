@@ -97,7 +97,7 @@ export function Updates() {
   const tools = { sort, onSort: setSort, filters, onFilter: setFilters, items: all };
   return (
     <main className="workspace">
-      <ViewHeader title="Updates" {...tools}>
+      <ViewHeader title="Updates">
         <Tabs
           value={tab}
           onChange={setTab}
@@ -109,7 +109,7 @@ export function Updates() {
       </ViewHeader>
       <div className="split-layout">
         <div className="panel list-panel updates-list">
-          <div className="group-heading row-between">
+          <div className="group-heading row-between list-tools">
             {tab === 'unseen' && items.length > 0 && (
               <Button busy={busy} onClick={() => void markAll()}>
                 <Check size={15} />

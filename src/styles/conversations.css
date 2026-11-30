@@ -69,15 +69,18 @@
   background: var(--color-soft);
 }
 .conversation-avatars {
+  --avatar-size: 30px;
   display: grid;
   flex: 0 0 auto;
 }
 .conversation-avatars:has(> :nth-child(2)) {
-  width: 42px;
-  height: 40px;
+  width: calc(var(--avatar-size) + 12px);
+  height: calc(var(--avatar-size) + 10px);
 }
 .conversation-avatars > .sender-avatar {
   grid-area: 1 / 1;
+  width: var(--avatar-size);
+  height: var(--avatar-size);
 }
 .conversation-avatars > .sender-avatar:nth-child(2) {
   place-self: start end;

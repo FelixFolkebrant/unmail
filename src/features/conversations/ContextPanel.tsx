@@ -20,6 +20,8 @@ function ContextSection({ title, children }: { title: string; children: ReactNod
 }
 
 export function ContextPanel({
+  open,
+  animate,
   item,
   messages,
   participants,
@@ -27,6 +29,8 @@ export function ContextPanel({
   onShowMessage,
   uploadRef,
 }: {
+  open: boolean;
+  animate: boolean;
   item: Case;
   messages: Mail[];
   participants: Participant[];
@@ -73,7 +77,14 @@ export function ContextPanel({
     }
   };
   return (
-    <aside className="conversation-context" aria-label="Conversation context">
+    <aside
+      className="conversation-context"
+      aria-label="Conversation context"
+      data-open={open}
+      data-animate={animate}
+      inert={!open}
+      aria-hidden={!open || undefined}
+    >
       <div className="context-tabs">
         <Tabs
           value={tab}

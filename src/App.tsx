@@ -1,5 +1,5 @@
 import { AlertCircle, LoaderCircle, RotateCcw, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AccountDialog } from './components/AccountDialog';
 import { SearchDialog } from './components/SearchDialog';
 import { Sidebar } from './components/Sidebar';
@@ -13,6 +13,7 @@ import { TrackingView } from './features/Tracking';
 import { Updates } from './features/Updates';
 import { useMobileDetailScroll } from './lib/navigation';
 import { useStore } from './lib/store';
+import { usePresence } from './lib/usePresence';
 
 export default function App() {
   useMobileDetailScroll();
@@ -32,11 +33,29 @@ export default function App() {
   } = useStore();
   const [search, setSearch] = useState(false);
   const [account, setAccount] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const previousPage = useRef(page);
+  useLayoutEffect(() => {
+    if (previousPage.current === page) return;
+    previousPage.current = page;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const main = ref.current?.querySelector('main');
+    if (!main) return;
+    const animation = main.animate(
+      [
+        { opacity: 0.85, translate: '0 4px' },
+        { opacity: 1, translate: '0 0' },
+      ],
+      { duration: 140, easing: 'ease-out' },
+    );
+    return () => animation.cancel();
+  }, [page]);
   const mailboxError = data?.account.id === accountId ? data.mailboxError : undefined;
   const showMailboxError =
     mailboxError &&
     !dismissedMailboxErrors.has(mailboxError.id) &&
     !(page === 'settings' && selectedId === 'errors');
+  const mailboxErrorPresent = usePresence(Boolean(showMailboxError), 80);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
@@ -67,8 +86,8 @@ export default function App() {
       <Overview />
     );
   return (
-    <div data-page={page} className={`app ${page === 'conversations' ? 'conversation-app' : ''}`}>
-      <Sidebar onSearch={() => setSearch(true)} onAccount={() => setAccount(true)} />
+    <div ref={ref} data-page={page} className={`app ${page === 'conversations' ? 'conversation-app' : ''}`}>
+      <Sidebar onAccount={() => setAccount(true)} />
       {loading && !data ? (
         <div className="app-loading">
           <LoaderCircle className="spin" size={25} />
@@ -90,8 +109,13 @@ export default function App() {
       {search && <SearchDialog onClose={() => setSearch(false)} />}
       {account && <AccountDialog onClose={() => setAccount(false)} />}
       <div className="toast-stack" aria-live="polite">
-        {showMailboxError && (
-          <div className="toast error mailbox-toast">
+        {mailboxErrorPresent && mailboxError && (
+          <div
+            className="toast error mailbox-toast"
+            data-open={Boolean(showMailboxError)}
+            inert={!showMailboxError}
+            aria-hidden={!showMailboxError || undefined}
+          >
             <AlertCircle size={17} aria-hidden="true" />
             <span>{mailboxError.summary}</span>
             <button
@@ -112,7 +136,13 @@ export default function App() {
           </div>
         )}
         {notices.map((n) => (
-          <div className={`toast ${n.error ? 'error' : ''}`} key={n.id}>
+          <div
+            className={`toast ${n.error ? 'error' : ''}`}
+            key={n.id}
+            data-open={!n.closing}
+            inert={n.closing}
+            aria-hidden={n.closing || undefined}
+          >
             <span>{n.text}</span>
             {n.undo && (
               <button

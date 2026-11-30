@@ -74,6 +74,7 @@ export function createApp(store: Store, gmail: Gmail, sync: SyncService) {
   registerAiRoutes(app, context);
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API route not found.' }));
   if (existsSync(resolve('dist/index.html'))) {
+    app.use('/assets', express.static(resolve('dist/assets'), { maxAge: '1y', immutable: true }));
     app.use(express.static(resolve('dist')));
     app.get('/{*path}', (_req, res) => res.sendFile(resolve('dist/index.html')));
   }

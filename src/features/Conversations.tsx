@@ -1,17 +1,19 @@
 import { MoreHorizontal } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { isClosed, type Mail } from '../../shared/types';
-import { SenderAvatar } from '../components/SenderAvatar';
+import { useState } from 'react';
+import { isClosed } from '../../shared/types';
 import { Button, Empty, IconButton, Popover, Tabs } from '../components/ui';
 import { relative } from '../lib/format';
 import { useCaseTab } from '../lib/navigation';
 import { useStore } from '../lib/store';
+import { usePresence } from '../lib/usePresence';
 
+import { ConversationAvatars } from './conversations/ConversationAvatars';
 import { ConversationThread } from './conversations/ConversationThread';
-import { conversationParticipants } from './conversations/participants';
+import { useConversationPreviews } from './conversations/useConversationPreviews';
 
 export function Conversations() {
   const { data, selectedId, navigate } = useStore();
+  const previewFor = useConversationPreviews(data);
   const [tab, setTab] = useCaseTab('all', (item, current) =>
     isClosed(item)
       ? 'done'
@@ -23,21 +25,7 @@ export function Conversations() {
   );
   const [query, setQuery] = useState('');
   const [contextOpen, setContextOpen] = useState(() => window.innerWidth > 1250);
-  const messagesByCase = useMemo(() => {
-    const grouped = new Map<string, Mail[]>();
-    const caseByThread = new Map(data?.associations.map(({ threadId, caseId }) => [threadId, caseId]));
-    for (const message of data?.messages ?? []) {
-      const caseId = caseByThread.get(message.threadId);
-      if (!caseId) continue;
-      const messages = grouped.get(caseId);
-      if (messages) messages.push(message);
-      else grouped.set(caseId, [message]);
-    }
-    for (const messages of grouped.values()) {
-      messages.sort((a, b) => Date.parse(a.receivedAt) - Date.parse(b.receivedAt));
-    }
-    return grouped;
-  }, [data?.associations, data?.messages]);
+  const contextPresent = usePresence(contextOpen, 110);
   const all = data?.cases.filter((c) => c.category === 'conversations' && c.status !== 'uncertain') || [];
   const active = all.filter((c) => !isClosed(c));
   const items = all
@@ -52,15 +40,11 @@ export function Conversations() {
         `${c.title} ${c.who} ${c.summary}`.toLowerCase().includes(query.toLowerCase()),
     )
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    .map((item) => {
-      const messages = messagesByCase.get(item.id) ?? [];
-      const participants = conversationParticipants(messages, item, data?.account.email ?? '');
-      return { item, messages, participants };
-    });
+    .map(previewFor);
   const selected = items.find(({ item }) => item.id === selectedId) || items[0];
   return (
     <main
-      className={`conversations-workspace ${selectedId ? 'thread-selected' : ''} ${contextOpen ? 'with-context' : ''}`}
+      className={`conversations-workspace ${selectedId ? 'thread-selected' : ''} ${contextPresent ? 'with-context' : ''}`}
     >
       <section className="conversation-list">
         <header className="painted">
@@ -118,43 +102,25 @@ export function Conversations() {
         </header>
         <div className="conversation-rows">
           {items.length ? (
-            items.map(({ item, messages, participants }) => {
-              const latest = messages.at(-1);
-              const preview = (latest?.body?.trim() || latest?.snippet?.trim() || '').slice(0, 240);
-              const avatars = participants
-                .toSorted(
-                  (a, b) =>
-                    Date.parse(b.messages.at(-1)?.receivedAt ?? '') -
-                    Date.parse(a.messages.at(-1)?.receivedAt ?? ''),
-                )
-                .slice(0, 2);
-              const person = participants.length === 1 ? participants[0] : undefined;
-              return (
-                <button
-                  type="button"
-                  className={`conversation-row ${selected?.item.id === item.id ? 'selected' : ''}`}
-                  key={item.id}
-                  onClick={() => navigate('conversations', item.id)}
-                  aria-pressed={selected?.item.id === item.id}
-                >
-                  {avatars.length > 0 && (
-                    <span className="conversation-avatars">
-                      {avatars.map(({ id, name, email }) => (
-                        <SenderAvatar key={id} name={name} email={email} />
-                      ))}
-                    </span>
-                  )}
-                  <div className="conversation-row-copy">
-                    <div className="row-between">
-                      {person ? <strong>{person.name}</strong> : <h3>{item.title}</h3>}
-                      <time>{relative(item.updatedAt)}</time>
-                    </div>
-                    {person && <h3>{item.title}</h3>}
-                    {preview && <p>{preview}</p>}
+            items.map(({ item, participants, contactName, excerpt }) => (
+              <button
+                type="button"
+                className={`conversation-row ${selected?.item.id === item.id ? 'selected' : ''}`}
+                key={item.id}
+                onClick={() => navigate('conversations', item.id)}
+                aria-pressed={selected?.item.id === item.id}
+              >
+                <ConversationAvatars participants={participants} />
+                <div className="conversation-row-copy">
+                  <div className="row-between">
+                    {contactName ? <strong>{contactName}</strong> : <h3>{item.title}</h3>}
+                    <time>{relative(item.updatedAt)}</time>
                   </div>
-                </button>
-              );
-            })
+                  {contactName && <h3>{item.title}</h3>}
+                  {excerpt && <p>{excerpt}</p>}
+                </div>
+              </button>
+            ))
           ) : (
             <Empty title="No conversations" />
           )}
@@ -163,8 +129,11 @@ export function Conversations() {
       {selected ? (
         <ConversationThread
           key={selected.item.id}
-          {...selected}
+          item={selected.item}
+          messages={selected.messages}
+          participants={selected.participants}
           contextOpen={contextOpen}
+          contextPresent={contextPresent}
           setContextOpen={setContextOpen}
         />
       ) : (

@@ -251,56 +251,43 @@ small,
   block-size: 18px;
   mask-image: url("/icons/filter-light.svg");
 }
-.nav-search {
-  color: var(--color-icon);
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 40px;
-  margin: 30px 0 32px;
-  border-radius: 8px;
-}
 .sidebar nav {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
+  margin-top: 40px;
 }
 .nav-item {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 64px;
-  height: 40px;
+  height: 44px;
+  flex-shrink: 0;
   border-radius: 0 6px 6px 0;
   color: var(--color-icon);
-  gap: 6px;
   padding: 0 4px;
 }
 .nav-count {
+  position: absolute;
+  inset-inline-start: calc(50% + 13px);
+  top: 50%;
+  transform: translateY(-50%);
   font-size: 10px;
   min-width: 7px;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
-.nav-item:hover,
-.nav-search:hover {
+.nav-item:hover {
   background: var(--color-soft);
 }
 .nav-item.active {
   background: var(--color-slate);
   color: var(--color-paper);
 }
-.nav-item.active .nav-count {
-  font-size: 14px;
-}
-.nav-item[title="Updates"].active .interface-icon {
-  inline-size: 28px;
-  block-size: 28px;
-}
 .nav-item[title="Conversations"]:not(.active) .interface-icon {
   color: var(--color-ink);
-}
-.mail-nav {
-  margin-top: 20px;
 }
 .sidebar-bottom {
   margin-top: auto;
@@ -309,6 +296,10 @@ small,
   align-items: center;
   gap: 28px;
   padding-top: 20px;
+}
+.sidebar-divider {
+  width: 32px;
+  border-top: 1px solid var(--color-line);
 }
 .account-avatar {
   border-radius: 50%;
@@ -349,32 +340,32 @@ small,
 }
 [data-page="updates"],
 .digest-cover {
-  --painting: url("/art/hermes.webp");
+  --painting: url("../assets/art/hermes.webp");
   --crop-size: 100.74% auto;
   --crop: right 32.3%;
 }
 [data-page="overview"] {
-  --painting: url("/art/aurora.webp");
+  --painting: url("../assets/art/aurora.webp");
   --crop: center 41%;
 }
 [data-page="tasks"] {
-  --painting: url("/art/vulcan.webp");
+  --painting: url("../assets/art/vulcan.webp");
   --crop: center 24%;
 }
 [data-page="tracking"] {
-  --painting: url("/art/diana.webp");
+  --painting: url("../assets/art/diana.webp");
   --crop: center 37%;
 }
 [data-page="conversations"] {
-  --painting: url("/art/bacchus.webp");
+  --painting: url("../assets/art/bacchus.webp");
   --crop: center 35%;
 }
 [data-page="mail"] {
-  --painting: url("/art/juno.webp");
+  --painting: url("../assets/art/juno.webp");
   --crop: center 29%;
 }
 [data-page="settings"] {
-  --painting: url("/art/bacchus-at-table.webp");
+  --painting: url("../assets/art/bacchus-at-table.webp");
   --crop: center 25%;
 }
 .view-header {

@@ -6,7 +6,7 @@ type CaseUpdate = Partial<Omit<Case, 'dueAt' | 'snoozedUntil'>> & {
   dueAt?: string | null;
   snoozedUntil?: string | null;
 };
-type Notice = { id: number; text: string; error?: boolean; undo?: () => void };
+type Notice = { id: number; text: string; error?: boolean; undo?: () => void; closing?: boolean };
 interface StoreContext {
   data: Bootstrap | null;
   senderPhotos: Record<string, string>;
@@ -54,11 +54,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const generation = useRef(0);
   const activeAccount = useRef(accountId);
   activeAccount.current = accountId;
-  const notify = useCallback((text: string, error = false, undo?: () => void) => {
-    const id = Date.now() + Math.random();
-    setNotices((prev) => [...prev.slice(-3), { id, text, error, undo }]);
-    window.setTimeout(() => setNotices((prev) => prev.filter((n) => n.id !== id)), error ? 10000 : 6000);
+  const dismiss = useCallback((id: number) => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setNotices((prev) => prev.filter((notice) => notice.id !== id));
+      return;
+    }
+    setNotices((prev) => prev.map((notice) => (notice.id === id ? { ...notice, closing: true } : notice)));
+    window.setTimeout(() => setNotices((prev) => prev.filter((notice) => notice.id !== id)), 80);
   }, []);
+  const notify = useCallback(
+    (text: string, error = false, undo?: () => void) => {
+      const id = Date.now() + Math.random();
+      setNotices((prev) => [...prev.slice(-3), { id, text, error, undo }]);
+      window.setTimeout(() => dismiss(id), error ? 10000 : 6000);
+    },
+    [dismiss],
+  );
   const refresh = useCallback(async () => {
     if (activeAccount.current !== accountId) return;
     const requestId = ++generation.current;
@@ -176,7 +187,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         patch,
         notify,
         notices,
-        dismiss: (id) => setNotices((n) => n.filter((v) => v.id !== id)),
+        dismiss,
         dismissedMailboxErrors,
         dismissMailboxError: (id) => setDismissedMailboxErrors((ids) => new Set(ids).add(id)),
         page: route.page,
