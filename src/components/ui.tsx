@@ -1,8 +1,17 @@
 import { Check, Inbox, LoaderCircle, X } from 'lucide-react';
-import { type ButtonHTMLAttributes, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import {
+  type ButtonHTMLAttributes,
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import type { Case } from '../../shared/types';
 import type { Sort } from '../lib/format';
+import { usePresence } from '../lib/usePresence';
 
 export function Button({
   variant = 'secondary',
@@ -56,8 +65,45 @@ export function Tabs({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const previousValue = useRef(value);
+  const [indicator, setIndicator] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    animate: boolean;
+  }>();
+
+  useLayoutEffect(() => {
+    const list = ref.current;
+    if (!list) return;
+    const buttons = list.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    const active = buttons[tabs.findIndex((tab) => tab.id === value)];
+    const update = (animate = false) => {
+      if (!active) {
+        setIndicator(undefined);
+        return;
+      }
+      const bounds = list.getBoundingClientRect();
+      const button = active.getBoundingClientRect();
+      const left = button.left - bounds.left;
+      const top = button.bottom - bounds.top - 2;
+      const width = button.width;
+      setIndicator((current) => {
+        if (current?.left === left && current.top === top && current.width === width) return current;
+        return { left, top, width, animate: Boolean(animate && current && current.top === top) };
+      });
+    };
+    update(previousValue.current !== value);
+    previousValue.current = value;
+    const observer = new ResizeObserver(() => update());
+    observer.observe(list);
+    for (const button of buttons) observer.observe(button);
+    return () => observer.disconnect();
+  }, [value, tabs]);
+
   return (
-    <div className="tabs" role="tablist">
+    <div className="tabs" role="tablist" ref={ref} data-indicator={indicator ? 'true' : undefined}>
       {tabs.map((tab) => (
         <button
           type="button"
@@ -71,6 +117,14 @@ export function Tabs({
           {tab.count !== undefined && <span>{tab.count}</span>}
         </button>
       ))}
+      {indicator && (
+        <span
+          className="tab-indicator"
+          aria-hidden="true"
+          data-animate={indicator.animate}
+          style={{ translate: `${indicator.left}px ${indicator.top}px`, width: indicator.width }}
+        />
+      )}
     </div>
   );
 }
@@ -87,28 +141,44 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const [open, setOpen] = useState(true);
+  const present = usePresence(open, 90);
+  const close = () => {
+    ref.current?.close();
+    setOpen(false);
+  };
   useEffect(() => {
     const dialog = ref.current;
     const focused = document.activeElement as HTMLElement;
     dialog?.showModal();
     return () => {
-      dialog?.close();
-      focused?.focus();
+      if (dialog?.open) {
+        dialog.close();
+        focused?.focus({ preventScroll: true });
+      }
     };
   }, []);
+  useEffect(() => {
+    if (!present) onClose();
+  }, [present, onClose]);
   return createPortal(
     <dialog
       ref={ref}
       className={`modal ${className}`}
       aria-labelledby={titleId}
-      onCancel={onClose}
+      inert={!open}
+      aria-hidden={!open || undefined}
+      onCancel={(event) => {
+        event.preventDefault();
+        close();
+      }}
       onClick={(e) => {
-        if (e.target === ref.current) onClose();
+        if (e.target === ref.current) close();
       }}
     >
       <div className="modal-title">
         <h2 id={titleId}>{title}</h2>
-        <IconButton label="Close dialog" onClick={onClose}>
+        <IconButton label="Close dialog" onClick={close}>
           <X size={20} />
         </IconButton>
       </div>
@@ -127,6 +197,7 @@ export function Popover({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const present = usePresence(open, 70);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -134,7 +205,10 @@ export function Popover({
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        setOpen(false);
+        ref.current?.querySelector('button')?.focus({ preventScroll: true });
+      }
     };
     document.addEventListener('click', close);
     document.addEventListener('keydown', key);
@@ -146,9 +220,12 @@ export function Popover({
   return (
     <div className={`popover-wrap ${className}`} ref={ref}>
       {trigger(() => setOpen((v) => !v), open)}
-      {open && (
+      {present && (
         <div
           className="popover"
+          data-open={open}
+          inert={!open}
+          aria-hidden={!open || undefined}
           onClick={(e) => {
             if ((e.target as Element).closest('[data-close]')) setOpen(false);
           }}

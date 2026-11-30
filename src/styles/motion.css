@@ -1,0 +1,146 @@
+:root {
+  --motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.tabs {
+  position: relative;
+}
+.tabs[data-indicator] button.active {
+  border-bottom-color: transparent;
+}
+.tab-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 2px;
+  background: var(--color-ink);
+  pointer-events: none;
+}
+.painted .tab-indicator {
+  background: var(--color-paper);
+}
+.tab-indicator[data-animate="true"] {
+  transition:
+    translate 120ms var(--motion-ease),
+    width 120ms var(--motion-ease);
+}
+
+.context-section > summary svg,
+.thread-message-details > summary svg {
+  transition: transform 100ms var(--motion-ease);
+}
+
+.toast {
+  transition:
+    opacity 80ms var(--motion-ease),
+    translate 80ms var(--motion-ease);
+}
+.toast[data-open="true"] {
+  opacity: 1;
+  translate: 0 0;
+  transition-duration: 130ms;
+}
+.toast[data-open="false"] {
+  opacity: 0;
+  translate: 0 6px;
+  pointer-events: none;
+}
+
+.popover {
+  --menu-offset: -3px;
+  transition:
+    opacity 70ms var(--motion-ease),
+    translate 70ms var(--motion-ease);
+}
+.popover[data-open="true"] {
+  opacity: 1;
+  translate: 0 0;
+  transition-duration: 110ms;
+}
+.popover[data-open="false"] {
+  opacity: 0;
+  translate: 0 var(--menu-offset);
+  pointer-events: none;
+}
+.composer-tools .popover {
+  --menu-offset: 3px;
+}
+
+.modal {
+  opacity: 0;
+  translate: 0 4px;
+  transition:
+    opacity 90ms var(--motion-ease),
+    translate 90ms var(--motion-ease),
+    display 90ms allow-discrete,
+    overlay 90ms allow-discrete;
+}
+.modal[open] {
+  opacity: 1;
+  translate: 0 0;
+  transition-duration: 140ms;
+}
+.modal::backdrop {
+  opacity: 0;
+  transition:
+    opacity 90ms var(--motion-ease),
+    display 90ms allow-discrete,
+    overlay 90ms allow-discrete;
+}
+.modal[open]::backdrop {
+  opacity: 1;
+  transition-duration: 140ms;
+}
+.modal:not([open]),
+.modal:not([open])::backdrop {
+  pointer-events: none;
+}
+
+.conversation-context[data-animate="true"] {
+  transition:
+    opacity 110ms var(--motion-ease),
+    translate 110ms var(--motion-ease);
+}
+.conversation-context[data-animate="true"][data-open="true"] {
+  transition-duration: 160ms;
+}
+.conversation-context[data-open="false"] {
+  opacity: 0;
+  translate: 12px 0;
+  pointer-events: none;
+}
+
+@starting-style {
+  .toast[data-open="true"] {
+    opacity: 0;
+    translate: 0 6px;
+  }
+  .popover[data-open="true"] {
+    opacity: 0;
+    translate: 0 var(--menu-offset);
+  }
+  .modal[open] {
+    opacity: 0;
+    translate: 0 4px;
+  }
+  .modal[open]::backdrop {
+    opacity: 0;
+  }
+  .conversation-context[data-animate="true"][data-open="true"] {
+    opacity: 0;
+    translate: 12px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-indicator[data-animate],
+  .context-section > summary svg,
+  .thread-message-details > summary svg,
+  .toast,
+  .popover,
+  .modal,
+  .modal::backdrop,
+  .conversation-context[data-animate] {
+    transition: none;
+  }
+}

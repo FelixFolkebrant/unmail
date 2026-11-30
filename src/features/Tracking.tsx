@@ -1,9 +1,10 @@
-import { ArrowRight, ArrowUpRight, Check, Clock3, CornerUpLeft, RotateCcw } from 'lucide-react';
+import { ArrowUpRight, Check, Clock3, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import type { Case } from '../../shared/types';
 import { isClosed } from '../../shared/types';
 import { CaseMenu, OriginalButton } from '../components/CaseActions';
-import { Button, Empty, emptyFilters, filterItems, Tabs, ViewHeader } from '../components/ui';
+import { TrackingStatus, trackingPresentation } from '../components/TrackingStatus';
+import { Button, Empty, emptyFilters, filterItems, Tabs, ViewHeader, ViewTools } from '../components/ui';
 import { due, fullTime, relative, type Sort, shortDate, sortCases } from '../lib/format';
 import { useCaseTab } from '../lib/navigation';
 import { ignoreError, useStore } from '../lib/store';
@@ -139,14 +140,7 @@ export function TrackingView() {
   const selected = items.find((i) => i.id === selectedId) || items[0];
   return (
     <main className="workspace tracking-workspace">
-      <ViewHeader
-        title="Tracking"
-        sort={sort}
-        onSort={setSort}
-        filters={filters}
-        onFilter={setFilters}
-        items={all}
-      >
+      <ViewHeader title="Tracking">
         <Tabs
           value={tab}
           onChange={setTab}
@@ -159,6 +153,9 @@ export function TrackingView() {
       </ViewHeader>
       <div className="split-layout">
         <div className="panel list-panel tracking-list">
+          <div className="group-heading row-between list-tools">
+            <ViewTools sort={sort} onSort={setSort} filters={filters} onFilter={setFilters} items={all} />
+          </div>
           <div className="group-heading row-between">
             <h4>Latest movement</h4>
             <span>Last update</span>
@@ -166,11 +163,7 @@ export function TrackingView() {
           {items.length ? (
             items.map((item) => {
               const pickup = item.tracking?.stage === 'Ready for pickup';
-              const Icon = /refund/i.test(item.kind)
-                ? CornerUpLeft
-                : /application/i.test(item.kind)
-                  ? Clock3
-                  : ArrowRight;
+              const { Icon } = trackingPresentation(item);
               return (
                 <button
                   type="button"
@@ -179,8 +172,8 @@ export function TrackingView() {
                   onClick={() => navigate('tracking', item.id)}
                   aria-pressed={selected?.id === item.id}
                 >
-                  <span className={`tracking-icon ${pickup ? 'attention' : ''}`}>
-                    {pickup ? '!' : <Icon size={21} />}
+                  <span className="tracking-icon">
+                    <Icon size={21} aria-hidden="true" />
                   </span>
                   <div className="tracking-row-body">
                     <div className="row-between">
@@ -192,9 +185,7 @@ export function TrackingView() {
                       {item.context && ` · ${item.context}`}
                     </p>
                     <div className="row-between">
-                      <span className={pickup ? 'attention-text' : 'ink'}>
-                        {isClosed(item) ? 'Resolved' : item.tracking?.stage || item.summary}
-                      </span>
+                      <TrackingStatus item={item} />
                       {item.tracking?.deadline && (
                         <small>
                           {pickup ? 'Collect by' : 'Expected'} {shortDate(item.tracking.deadline)}

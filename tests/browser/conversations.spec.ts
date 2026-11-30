@@ -115,7 +115,18 @@ test('shows shared conversation context by default and lets each participant be 
       notes: [{ id: 'prep', text: 'Bring your portfolio.', createdAt: '2026-11-17T10:00:00Z' }],
     },
   );
-  await page.goto('/#conversations/sarah');
+  await page.goto('/#overview');
+
+  const overviewRow = page.getByRole('button', {
+    name: /Confirm your second interview.*Thursday works for me/,
+  });
+  await expect(overviewRow.locator('.conversation-avatars .sender-avatar')).toHaveText(['TP', 'ML']);
+  await expect(overviewRow).not.toContainText(
+    /Sarah Mitchell|Taylor Park|Morgan Lee|Interview scheduling summary/,
+  );
+  await expect(overviewRow.getByText('To reply', { exact: true })).toBeVisible();
+  await overviewRow.click();
+  await expect(page).toHaveURL(/#conversations\/sarah$/);
 
   const row = page.getByRole('button', { name: /Confirm your second interview.*Thursday works for me/ });
   await expect(row.locator('.conversation-avatars .sender-avatar')).toHaveText(['TP', 'ML']);

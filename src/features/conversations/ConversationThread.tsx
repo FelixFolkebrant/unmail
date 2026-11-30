@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowUpRight, Check, PanelRight, Paperclip, Sparkles, Type } from 'lucide-react';
-import { type ChangeEvent, Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type ChangeEvent, Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Case, Mail } from '../../../shared/types';
 import { isClosed } from '../../../shared/types';
 import { CaseMenu, OriginalEmails } from '../../components/CaseActions';
@@ -17,12 +17,14 @@ export function ConversationThread({
   messages,
   participants,
   contextOpen,
+  contextPresent,
   setContextOpen,
 }: {
   item: Case;
   messages: Mail[];
   participants: Participant[];
   contextOpen: boolean;
+  contextPresent: boolean;
   setContextOpen: (v: boolean) => void;
 }) {
   const { data, navigate, patch, mutate, notify, selectedId } = useStore();
@@ -33,6 +35,8 @@ export function ConversationThread({
   const [instruction, setInstruction] = useState('');
   const [original, setOriginal] = useState(false);
   const [textSize, setTextSize] = useState('normal');
+  const [contextMotion, setContextMotion] = useState(false);
+  useEffect(() => setContextMotion(true), []);
   const fileInput = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -306,8 +310,10 @@ export function ConversationThread({
           onChange={(e) => void upload(e).catch(ignoreError)}
         />
       </section>
-      {contextOpen && (
+      {contextPresent && (
         <ContextPanel
+          open={contextOpen}
+          animate={contextMotion}
           item={item}
           messages={messages}
           participants={participants}

@@ -1,0 +1,68 @@
+import { expect, test } from '@playwright/test';
+import type { Bootstrap } from '../../shared/types';
+
+test('tracking distinguishes the latest known update from a pickup-ready item', async ({
+  page,
+}, testInfo) => {
+  await page.goto('/#overview');
+  const deliveries = page.locator('.deliveries');
+  const pickup = deliveries.getByRole('button', { name: /Sony WH-1000XM5/ });
+  const shipping = deliveries.getByRole('button', { name: /Desk chair/ });
+  const review = deliveries.getByRole('button', { name: /Application: Northstar/ });
+  const processing = deliveries.getByRole('button', { name: /Refund: Readwise/ });
+
+  await expect(pickup.getByText('Ready for pickup', { exact: true })).toBeVisible();
+  await expect(pickup.locator('.stage-track i:not(.reached)')).toHaveCount(0);
+  for (const [row, icon] of [
+    [pickup, 'map-pin'],
+    [shipping, 'truck'],
+    [review, 'file-search'],
+    [processing, 'loader-circle'],
+  ] as const) {
+    await expect(row.locator(`.delivery-meta small .lucide-${icon}`)).toBeVisible();
+  }
+  for (const row of [shipping, review, processing]) {
+    await expect(row.locator('.stage-track .current')).toHaveCount(1);
+    await expect(row.locator('.stage-track i:last-child')).not.toHaveClass(/reached|current/);
+  }
+  for (const width of [1440, 1000, 390]) {
+    await page.setViewportSize({ width, height: 960 });
+    const bounds = await deliveries.locator('.stage-track').evaluateAll((bars) =>
+      bars.map((bar) => {
+        const rect = bar.getBoundingClientRect();
+        const row = bar.closest('button')!.getBoundingClientRect();
+        return { left: rect.left, right: rect.right, rowLeft: row.left, rowRight: row.right };
+      }),
+    );
+    for (const bar of bounds) {
+      expect(bar.left).toBeCloseTo(bounds[0].left, 1);
+      expect(bar.right).toBeCloseTo(bounds[0].right, 1);
+      expect(bar.left).toBeCloseTo(bar.rowLeft, 1);
+      expect(bar.right).toBeCloseTo(bar.rowRight, 1);
+    }
+    await expect(deliveries.locator('svg')).toHaveCount(4);
+    await expect(deliveries.getByText('Ongoing', { exact: true })).toHaveCount(0);
+    await expect(deliveries.getByText('Ready to collect', { exact: true })).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath(`tracking-overview-${width}.png`) });
+  }
+  await shipping.click();
+  await expect(page).toHaveURL(/#tracking\/chair$/);
+  await expect(page.locator('.tracking-row.selected .tracking-icon .lucide-truck')).toBeVisible();
+  await expect(page.locator('.tracking-row.selected .tracking-status')).toHaveText('In transit');
+});
+
+test('an unlisted current stage stays ongoing without inventing future milestones', async ({ page }) => {
+  await page.route('**/api/bootstrap?*', async (route) => {
+    const response = await route.fetch();
+    const bootstrap: Bootstrap = await response.json();
+    const chair = bootstrap.cases.find((item) => item.id === 'chair')!;
+    chair.tracking = { stage: 'Customs clearance', stages: [], event: 'Awaiting customs clearance.' };
+    await route.fulfill({ response, json: bootstrap });
+  });
+  await page.goto('/#overview');
+  const row = page.locator('.deliveries').getByRole('button', { name: /Desk chair/ });
+  await expect(row.getByText('Customs clearance', { exact: true })).toBeVisible();
+  await expect(row.locator('.stage-track .current')).toHaveCount(1);
+  await expect(row.locator('.stage-track .reached')).toHaveCount(0);
+  await expect(row.locator('.stage-track i:last-child')).not.toHaveClass(/reached|current/);
+});
