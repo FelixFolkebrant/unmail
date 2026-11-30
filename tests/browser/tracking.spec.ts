@@ -1,5 +1,31 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { seedDemo } from '../../server/seed';
+import { Store } from '../../server/store';
 import type { Bootstrap } from '../../shared/types';
+
+let mailbox: Bootstrap;
+test.beforeAll(() => {
+  const directory = mkdtempSync(join(tmpdir(), 'unmail-tracking-fixture-'));
+  const store = new Store(directory);
+  seedDemo(store);
+  mailbox = {
+    account: store.account('demo')!,
+    accounts: store.accounts(),
+    cases: store.cases('demo'),
+    messages: store.messages('demo'),
+    associations: store.associations('demo'),
+    merges: [],
+    config: { google: false, openrouter: false, development: false },
+  };
+  store.close();
+  rmSync(directory, { recursive: true });
+});
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/bootstrap?*', (route) => route.fulfill({ json: mailbox }));
+});
 
 test('tracking distinguishes the latest known update from a pickup-ready item', async ({
   page,
@@ -52,12 +78,11 @@ test('tracking distinguishes the latest known update from a pickup-ready item', 
 });
 
 test('an unlisted current stage stays ongoing without inventing future milestones', async ({ page }) => {
-  await page.route('**/api/bootstrap?*', async (route) => {
-    const response = await route.fetch();
-    const bootstrap: Bootstrap = await response.json();
+  await page.route('**/api/bootstrap?*', (route) => {
+    const bootstrap = structuredClone(mailbox);
     const chair = bootstrap.cases.find((item) => item.id === 'chair')!;
     chair.tracking = { stage: 'Customs clearance', stages: [], event: 'Awaiting customs clearance.' };
-    await route.fulfill({ response, json: bootstrap });
+    return route.fulfill({ json: bootstrap });
   });
   await page.goto('/#overview');
   const row = page.locator('.deliveries').getByRole('button', { name: /Desk chair/ });
