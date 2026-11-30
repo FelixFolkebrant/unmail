@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { Account, Case, Mail, Merge } from '../shared/types.ts';
+import type { Account, Case, Mail, MailboxError, MailboxFailure, Merge } from '../shared/types.ts';
 import { config } from './config.ts';
 
 export interface Tokens {
@@ -29,6 +29,8 @@ export class Store {
       CREATE TABLE IF NOT EXISTS associations (account_id TEXT NOT NULL, thread_id TEXT NOT NULL, case_id TEXT NOT NULL, PRIMARY KEY(account_id,thread_id));
       CREATE TABLE IF NOT EXISTS label_jobs (case_id TEXT PRIMARY KEY, account_id TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS merges (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, data TEXT NOT NULL, snapshot TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS mailbox_errors (id INTEGER PRIMARY KEY AUTOINCREMENT, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, data TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS mailbox_errors_account ON mailbox_errors(account_id, id);
     `);
     if (
       !this.db
@@ -38,6 +40,20 @@ export class Store {
     ) {
       this.db.exec('ALTER TABLE messages ADD COLUMN html_body TEXT');
     }
+    this.transaction(() => {
+      for (const account of this.accounts()) {
+        if (!account.syncError || account.syncErrorId !== undefined) continue;
+        const id = this.insertMailboxError(account.id, {
+          operation: 'Previous mailbox failure',
+          summary: /^Requested entity was not found\.?$/i.test(account.syncError)
+            ? 'An item needed to update your mailbox couldn’t be found.'
+            : 'Unmail couldn’t update your mailbox.',
+          detail: account.syncError,
+          attempts: 1,
+        });
+        this.saveAccount({ ...account, syncErrorId: id });
+      }
+    });
   }
   private encrypt(value: Tokens) {
     const iv = randomBytes(12);
@@ -73,6 +89,60 @@ export class Store {
     return this.db.prepare('SELECT history_id FROM accounts WHERE id=?').get(id)?.history_id as
       | string
       | undefined;
+  }
+  mailboxErrors(accountId: string): MailboxError[] {
+    return this.db
+      .prepare('SELECT id, data FROM mailbox_errors WHERE account_id=? ORDER BY id DESC')
+      .all(accountId)
+      .map((row) => ({ ...JSON.parse(String(row.data)), id: Number(row.id) }));
+  }
+  activeMailboxError(account: Account): MailboxError | undefined {
+    if (account.syncErrorId === undefined) return undefined;
+    const row = this.db
+      .prepare('SELECT data FROM mailbox_errors WHERE account_id=? AND id=?')
+      .get(account.id, account.syncErrorId);
+    return row ? { ...JSON.parse(String(row.data)), id: account.syncErrorId } : undefined;
+  }
+  private insertMailboxError(accountId: string, entry: Omit<MailboxError, 'id'>) {
+    const result = this.db
+      .prepare('INSERT INTO mailbox_errors(account_id,data) VALUES(?,?)')
+      .run(accountId, JSON.stringify(entry));
+    return Number(result.lastInsertRowid);
+  }
+  recordMailboxError(accountId: string, failure: MailboxFailure) {
+    return this.transaction(() => {
+      const account = this.account(accountId);
+      if (!account) return;
+      const active = this.activeMailboxError(account);
+      const now = new Date().toISOString();
+      if (
+        active?.operation === failure.operation &&
+        active.summary === failure.summary &&
+        active.detail === failure.detail &&
+        active.status === failure.status &&
+        active.request === failure.request &&
+        active.reference === failure.reference
+      ) {
+        this.db.prepare('UPDATE mailbox_errors SET data=? WHERE id=?').run(
+          JSON.stringify({
+            ...failure,
+            firstSeenAt: active.firstSeenAt,
+            lastSeenAt: now,
+            attempts: active.attempts + 1,
+          }),
+          active.id,
+        );
+        return active.id;
+      }
+      const id = this.insertMailboxError(accountId, {
+        ...failure,
+        firstSeenAt: now,
+        lastSeenAt: now,
+        attempts: 1,
+      });
+      this.saveAccount({ ...account, syncError: failure.detail, syncErrorId: id });
+      return id;
+    });
   }
   cases(accountId: string): Case[] {
     return this.db
@@ -270,7 +340,7 @@ export class Store {
     this.transaction(() => {
       for (const table of ['cases', 'messages', 'associations', 'merges', 'label_jobs'])
         this.db.prepare(`DELETE FROM ${table} WHERE account_id=?`).run(id);
-      const { lastSync: _lastSync, syncError: _syncError, ...next } = account;
+      const { lastSync: _lastSync, syncError: _syncError, syncErrorId: _syncErrorId, ...next } = account;
       this.db.prepare('UPDATE accounts SET data=?,history_id=NULL WHERE id=?').run(JSON.stringify(next), id);
     });
   }

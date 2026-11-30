@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { Bootstrap } from '../../shared/types';
+import type { Bootstrap, MailboxError } from '../../shared/types';
 
 test('reference screens render on desktop and mobile without horizontal overflow', async ({
   page,
@@ -310,7 +310,6 @@ test('mailbox settings run sync and import for the selected account', async ({ p
     const data: Bootstrap = await response.json();
     data.account.demo = false;
     data.account.lastSync = '2026-11-30T10:51:00Z';
-    data.account.syncError = 'Reconnect this Gmail account.';
     data.config.development = false;
     await route.fulfill({ response, json: data });
   });
@@ -327,12 +326,62 @@ test('mailbox settings run sync and import for the selected account', async ({ p
     'true',
   );
   await expect(page.getByText(/^Last synced /)).toBeVisible();
-  await expect(page.getByText('Reconnect this Gmail account.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Errors', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Sync now', exact: true }).click();
   await expect(page.getByText('Synced · 2 new messages', { exact: true })).toBeVisible();
   await page.getByRole('spinbutton', { name: 'Backfill recent unclassified mail' }).fill('42');
   await page.getByRole('button', { name: 'Import messages', exact: true }).click();
   await expect(page.getByText('42 messages imported', { exact: true })).toBeVisible();
+});
+
+test('the mailbox failure pop-up links to detailed errors and a manual retry can reopen it', async ({
+  page,
+}) => {
+  const failure: MailboxError = {
+    id: 21,
+    operation: 'Sync mailbox',
+    summary: 'Gmail couldn’t find a message Unmail tried to import.',
+    detail: 'Requested entity was not found.',
+    status: 404,
+    request: 'GET https://gmail.googleapis.com/gmail/v1/users/me/messages/incoming',
+    reference: 'Gmail message incoming',
+    firstSeenAt: '2026-11-30T10:52:00Z',
+    lastSeenAt: '2026-11-30T10:53:00Z',
+    attempts: 2,
+  };
+  await page.route('**/api/bootstrap?*', async (route) => {
+    const response = await route.fetch();
+    const data: Bootstrap = await response.json();
+    data.account.demo = false;
+    const { id, summary, lastSeenAt, attempts } = failure;
+    data.mailboxError = { id, summary, lastSeenAt, attempts };
+    await route.fulfill({ response, json: data });
+  });
+  await page.route('**/api/accounts/demo/errors', (route) => route.fulfill({ json: [failure] }));
+  await page.route('**/api/accounts/demo/sync', (route) => {
+    failure.attempts++;
+    return route.fulfill({ status: 400, json: { error: failure.detail, mailboxErrorId: failure.id } });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#overview');
+  await expect(page.getByText(failure.summary, { exact: true })).toBeInViewport();
+  await expect(page.getByText(failure.detail, { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Review mail' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Dismiss mailbox notification' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const seeMore = page.getByRole('button', { name: 'See more', exact: true });
+  await expect(seeMore).toHaveCount(0);
+  await page.getByRole('button', { name: 'Sync now', exact: true }).click();
+  await expect(page.getByText(failure.detail, { exact: true })).toHaveCount(0);
+  await seeMore.click();
+  await expect(page).toHaveURL(/#settings\/errors$/);
+  const log = page.getByRole('tabpanel', { name: 'Errors', exact: true });
+  await expect(log.getByRole('heading', { name: 'Error log' })).toBeVisible();
+  for (const text of [failure.detail, failure.request!, '404', 'Sync mailbox']) {
+    await expect(log.getByText(text, { exact: true })).toBeVisible();
+  }
+  await expect(log.getByText('3 failed attempts', { exact: false })).toBeVisible();
+  await expect(seeMore).toHaveCount(0);
 });
 
 test('Settings DEV reset clears local mail and classifications', async ({ page, request }, testInfo) => {

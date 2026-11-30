@@ -7,7 +7,7 @@ import { relatedCases } from '../services/cases.ts';
 import type { RouteContext } from './context.ts';
 
 export function registerCasesRoutes(app: Express, context: RouteContext) {
-  const { store, gmail, sync, selected, getCase } = context;
+  const { store, sync, selected, getCase } = context;
   const statusSchema = z.enum(['unseen', 'seen', 'open', 'waiting', 'completed', 'resolved', 'uncertain']);
   const patchSchema = z
     .object({
@@ -36,12 +36,18 @@ export function registerCasesRoutes(app: Express, context: RouteContext) {
       });
       let next = buildNext(item);
       if (patch.category || (item.status === 'uncertain' && patch.status !== undefined)) {
-        const messages = store.caseMessages(item);
         if (!selected(item.accountId).demo) {
-          requireCredentials('google');
-          await gmail.applyCategory(item.accountId, messages, next.category, next.status === 'uncertain');
+          await sync.trackFailure(
+            item.accountId,
+            'Change category',
+            'Unmail couldn’t update labels in Gmail.',
+            async () => {
+              requireCredentials('google');
+              await sync.applyCategory(item, next.category, next.status === 'uncertain');
+            },
+          );
         } else
-          for (const m of messages)
+          for (const m of store.caseMessages(item))
             store.saveMessage({
               ...m,
               inInbox: next.category !== 'unimportant',
@@ -65,25 +71,17 @@ export function registerCasesRoutes(app: Express, context: RouteContext) {
   const requireGmail = (accountId: string) => {
     if (!selected(accountId).demo) requireCredentials('google');
   };
-  const flushAfterMerge = async (accountId: string) => {
-    try {
-      await sync.flushLabels(accountId);
-    } catch (error) {
-      const account = selected(accountId);
-      store.saveAccount({
-        ...account,
-        syncError: error instanceof Error ? error.message : 'Gmail labels are pending sync.',
-      });
-      throw error;
-    }
-  };
+  const flushAfterMerge = (accountId: string, operation: string) =>
+    sync.trackFailure(accountId, operation, 'Unmail couldn’t update labels in Gmail.', () =>
+      sync.flushLabels(accountId),
+    );
   app.post('/api/cases/:id/merge', async (req, res) => {
     const { sourceId } = z.object({ sourceId: z.string() }).parse(req.body);
     const target = getCase(req.params.id);
     await sync.withLock(target.accountId, async () => {
       requireGmail(target.accountId);
       const result = store.merge(target, getCase(sourceId));
-      await flushAfterMerge(target.accountId);
+      await flushAfterMerge(target.accountId, 'Merge mail');
       res.json(result);
     });
   });
@@ -92,7 +90,7 @@ export function registerCasesRoutes(app: Express, context: RouteContext) {
     await sync.withLock(source.accountId, async () => {
       requireGmail(source.accountId);
       const result = store.undoMerge(req.params.id);
-      await flushAfterMerge(source.accountId);
+      await flushAfterMerge(source.accountId, 'Undo mail merge');
       res.json(result);
     });
   });

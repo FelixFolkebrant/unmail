@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button, Empty, Tabs, ViewHeader } from '../components/ui';
 import { fullTime } from '../lib/format';
 import { ignoreError, useStore } from '../lib/store';
+import { MailboxErrors } from './MailboxErrors';
 
 type MailboxAction = 'sync' | 'backfill' | 'reset';
 
@@ -12,9 +13,12 @@ export function Settings() {
   const [busy, setBusy] = useState<MailboxAction>();
   if (!data) return null;
   const { account, config } = data;
-  const tab = config.development && selectedId === 'dev' ? 'dev' : 'mailbox';
-  const tabs = [{ id: 'mailbox', label: 'Mailbox' }];
+  const tabs = [
+    { id: 'mailbox', label: 'Mailbox' },
+    { id: 'errors', label: 'Errors' },
+  ];
   if (config.development) tabs.push({ id: 'dev', label: 'DEV' });
+  const tab = tabs.find(({ id }) => id === selectedId) ?? tabs[0];
 
   const run = async (action: MailboxAction) => {
     setBusy(action);
@@ -37,12 +41,14 @@ export function Settings() {
       <ViewHeader title="Settings">
         <Tabs
           tabs={tabs}
-          value={tab}
-          onChange={(value) => navigate('settings', value === 'dev' ? value : '')}
+          value={tab.id}
+          onChange={(value) => navigate('settings', value === 'mailbox' ? '' : value)}
         />
       </ViewHeader>
-      <div className="panel settings-panel" role="tabpanel" aria-label={tab === 'dev' ? 'DEV' : 'Mailbox'}>
-        {tab === 'dev' ? (
+      <div className="panel settings-panel" role="tabpanel" aria-label={tab.label}>
+        {tab.id === 'errors' ? (
+          <MailboxErrors accountId={account.id} email={account.email} />
+        ) : tab.id === 'dev' ? (
           <>
             <h2>Local mailbox</h2>
             <p className="configuration-note">
@@ -77,7 +83,6 @@ export function Settings() {
                 Sync now
               </Button>
             </div>
-            {account.syncError && <p className="form-error">{account.syncError}</p>}
             <form
               onSubmit={(e) => {
                 e.preventDefault();

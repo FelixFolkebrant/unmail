@@ -349,6 +349,14 @@
   font-weight: 600;
   padding: 5px;
 }
+.mailbox-toast > svg {
+  flex-shrink: 0;
+  color: var(--color-warning);
+}
+.mailbox-toast > button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
 .app-loading,
 .app-error {
   display: flex;

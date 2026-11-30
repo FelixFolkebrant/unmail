@@ -37,7 +37,7 @@ function fixture(t: TestContext) {
     store.close();
     rmSync(directory, { recursive: true, force: true });
   });
-  return { store, gmail, sync, account, tokens };
+  return { directory, store, gmail, sync, account, tokens };
 }
 
 const raw: GmailMessage = {
@@ -159,6 +159,73 @@ const post = (body = {}) => ({
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(body),
+});
+
+test('the mailbox error log records the failed Gmail request and keeps it after sync recovers', async (t) => {
+  const { store, gmail, sync } = fixture(t);
+  const base = await api(t, store, gmail, sync);
+  const request = globalThis.fetch;
+  let messageMissing = true;
+  t.mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+    if (!url.startsWith('https://gmail.googleapis.com/')) return request(url, init);
+    const path = new URL(url).pathname;
+    if (path.endsWith('/history')) {
+      return Response.json({
+        historyId: 'new-cursor',
+        history: messageMissing ? [{ messagesAdded: [{ message: raw }] }] : [],
+      });
+    }
+    assert.ok(path.endsWith(`/messages/${raw.id}`));
+    return Response.json({ error: { message: 'Requested entity was not found.' } }, { status: 404 });
+  });
+
+  const runSync = () => fetch(`${base}/accounts/live/sync`, post());
+  const bootstrap = () => fetch(`${base}/bootstrap?accountId=live`).then((response) => response.json());
+  const errors = (account = 'live') =>
+    fetch(`${base}/accounts/${account}/errors`).then((response) => response.json());
+  const failed = await runSync();
+  assert.equal(failed.status, 400);
+  const { mailboxErrorId } = await failed.json();
+  assert.equal((await runSync()).status, 400);
+  const active = (await bootstrap()).mailboxError;
+  assert.equal(active.id, mailboxErrorId);
+  assert.equal(active.summary, 'Gmail couldn’t find a message Unmail tried to import.');
+  assert.equal(active.attempts, 2);
+  assert.equal(store.historyId('live'), 'old-cursor');
+  const log = await errors();
+  assert.equal(log.length, 1);
+  assert.deepEqual(log[0], {
+    ...active,
+    firstSeenAt: log[0].firstSeenAt,
+    operation: 'Sync mailbox',
+    detail: 'Requested entity was not found.',
+    status: 404,
+    request: `GET https://gmail.googleapis.com/gmail/v1/users/me/messages/${raw.id}`,
+    reference: `Gmail message ${raw.id}`,
+  });
+  assert.ok(log[0].firstSeenAt && log[0].lastSeenAt);
+  assert.deepEqual(await errors('demo'), []);
+
+  messageMissing = false;
+  assert.equal((await runSync()).status, 200);
+  assert.equal((await bootstrap()).mailboxError, undefined);
+  assert.deepEqual(await errors(), log);
+});
+
+test('an existing sync warning is logged once with only the details previously saved', (t) => {
+  const { directory, store, account } = fixture(t);
+  store.saveAccount({ ...account, syncError: 'Requested entity was not found.' });
+  const reopened = new Store(directory);
+  t.after(() => reopened.close());
+  const [entry, ...other] = reopened.mailboxErrors(account.id);
+  assert.equal(entry.detail, 'Requested entity was not found.');
+  assert.equal(entry.firstSeenAt, undefined);
+  assert.equal(entry.status, undefined);
+  assert.deepEqual(other, []);
+  const reloaded = new Store(directory);
+  t.after(() => reloaded.close());
+  assert.deepEqual(reloaded.mailboxErrors(account.id), [entry]);
+  assert.deepEqual(reloaded.activeMailboxError(reloaded.account(account.id)!), entry);
 });
 
 test('missing keys produce HTTP errors for import, sync, demo AI and Gmail connection', async (t) => {
