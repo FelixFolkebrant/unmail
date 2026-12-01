@@ -70,7 +70,6 @@
   grid-template-columns: minmax(0, 694fr) minmax(0, 526fr) minmax(0, 624fr);
   align-items: start;
   gap: clamp(28px, 2.45vw, 49px) clamp(18px, 2.2vw, 44px);
-  --conversation-row-height: calc(96 * var(--overview-unit));
   --delivery-card-height: calc(108 * var(--overview-unit));
   --delivery-gap: calc(8 * var(--overview-unit));
   --agenda-row-height: calc(69 * var(--overview-unit));
@@ -115,8 +114,7 @@
   outline-offset: -2px;
 }
 .overview-list strong,
-.overview-list small,
-.correspondent-subject {
+.overview-list small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -135,68 +133,34 @@
   margin-top: calc(10 * var(--overview-unit));
 }
 .conversation-preview {
-  max-height: calc(4 * var(--conversation-row-height));
-}
-.correspondent {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: clamp(10px, 0.85vw, 17px);
-  height: var(--conversation-row-height);
-  --preview-avatar-size: calc(40 * var(--overview-unit));
-  width: 100%;
-  padding: calc(16 * var(--overview-unit)) 2px calc(6 * var(--overview-unit)) 0;
-  text-align: left;
-}
-.correspondent::after {
-  position: absolute;
-  content: "";
-  inset: auto 0 0 calc(var(--preview-avatar-size) + clamp(10px, 0.85vw, 17px));
-  border-bottom: 1px solid var(--color-soft);
-}
-.correspondent .conversation-avatars {
-  --avatar-size: var(--preview-avatar-size);
-  --avatar-overlap: calc(12 * var(--overview-unit));
-}
-.correspondent .sender-avatar {
-  font-size: max(10px, calc(12 * var(--overview-unit)));
-  font-weight: 500;
-}
-.correspondent-copy {
+  --conversation-row-height: 88px;
   display: grid;
-  flex: 1;
-  min-width: 0;
-  gap: 3px;
-  line-height: 1.4;
+  align-content: start;
+  gap: var(--conversation-row-gap);
+  max-height: calc(4 * var(--conversation-row-height) + 3 * var(--conversation-row-gap));
+  overflow-y: auto;
+  scrollbar-width: none;
 }
-.correspondent-copy small {
-  max-width: calc(365 * var(--overview-unit));
-  font-size: max(10.5px, calc(12 * var(--overview-unit)));
+.conversation-preview .conversation-row {
+  position: relative;
+  padding-block: 6px;
 }
-.correspondent-subject {
-  color: var(--color-secondary);
-  font-size: max(12px, calc(15 * var(--overview-unit)));
+.conversation-preview .conversation-row:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  grid-column: 2 / -1;
+  inset-inline: 0;
+  inset-block-end: calc((var(--conversation-row-gap) + 1px) / -2);
+  border-block-end: 1px solid var(--color-soft);
+  pointer-events: none;
 }
-.conversation-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  flex: none;
-  padding-right: clamp(2px, 1.5vw, 30px);
-  font-size: max(10.5px, calc(12 * var(--overview-unit)));
+.conversation-preview .conversation-row-subject {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
-.conversation-status::before {
-  content: "";
-  width: calc(7 * var(--overview-unit));
-  height: calc(7 * var(--overview-unit));
-  background: url("/icons/pantheon/waiting.svg") center / contain no-repeat;
-}
-.conversation-status[data-status="reply"] {
-  color: var(--color-accent);
-}
-.conversation-status[data-status="reply"]::before {
-  background-image: url("/icons/pantheon/reply.svg");
+.conversation-preview .conversation-row-excerpt {
+  -webkit-line-clamp: 1;
 }
 .deliveries {
   display: grid;
@@ -495,15 +459,11 @@
     min-height: 70px;
   }
   .overview-layout {
-    --conversation-row-height: 84px;
     --delivery-card-height: 100px;
     --agenda-row-height: 64px;
   }
   .overview-list strong {
     font-size: 14px;
-  }
-  .correspondent-subject {
-    font-size: 13px;
   }
   .delivery-card > button,
   .delivery-card:has(.delivery-check) > button {
@@ -567,15 +527,6 @@
   .overview-layout {
     gap: 24px;
     --delivery-card-height: 96px;
-  }
-  .correspondent {
-    --preview-avatar-size: 32px;
-  }
-  .correspondent::after {
-    left: 42px;
-  }
-  .conversation-status {
-    padding-right: 0;
   }
   .digest-stories {
     grid-template-columns: 1fr;

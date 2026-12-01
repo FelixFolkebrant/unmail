@@ -19,7 +19,7 @@ import {
 import { Button, CheckBox, ViewHeader } from '../components/ui';
 import { due, relative, sortCases } from '../lib/format';
 import { ignoreError, useStore } from '../lib/store';
-import { ConversationAvatars } from './conversations/ConversationAvatars';
+import { ConversationRow } from './conversations/ConversationRow';
 import { useConversationPreviews } from './conversations/useConversationPreviews';
 import { isSeen, useCaseCompletion } from './useCaseCompletion';
 import { useCaseReorderAnimation } from './useCaseReorderAnimation';
@@ -131,28 +131,13 @@ export function Overview() {
           <div className="overview-layout">
             <section>
               <SectionTitle category="conversations" count={conversations.length} />
-              <div className="overview-list conversation-preview">
-                {conversations.map(({ item, participants, contactName, excerpt }) => (
-                  <button
-                    type="button"
-                    key={item.id}
-                    className="correspondent"
-                    onClick={() => navigate('conversations', item.id)}
-                  >
-                    <ConversationAvatars participants={participants} />
-                    <span className="correspondent-copy">
-                      <strong>{contactName || item.title}</strong>
-                      {contactName && <span className="correspondent-subject">{item.title}</span>}
-                      {excerpt && <small>{excerpt}</small>}
-                      <ProjectTags caseId={item.id} />
-                    </span>
-                    <small
-                      className="conversation-status"
-                      data-status={item.status === 'waiting' ? 'waiting' : 'reply'}
-                    >
-                      {item.status === 'waiting' ? 'Waiting' : 'To reply'}
-                    </small>
-                  </button>
+              <div className="conversation-preview">
+                {conversations.map((preview) => (
+                  <ConversationRow
+                    key={preview.item.id}
+                    preview={preview}
+                    onOpen={() => navigate('conversations', preview.item.id)}
+                  />
                 ))}
               </div>
               {!conversations.length && <p className="quiet-empty">No open conversations</p>}

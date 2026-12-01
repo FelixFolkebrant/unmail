@@ -6,6 +6,7 @@ async function useConversation(
   emails: (Partial<Mail> & { html?: string })[],
   fields?: Partial<Case>,
   demo = true,
+  customize?: (data: Bootstrap) => void,
 ) {
   const account = { id: 'demo', email: 'felix@example.com', name: 'Felix', demo, connected: true };
   const threadId = 'test-thread';
@@ -58,11 +59,13 @@ async function useConversation(
       ...mail,
     })),
   };
+  customize?.(data);
   await page.route('**/messages/*/html', (route) => {
     const index = Number(new URL(route.request().url()).pathname.match(/thread-mail-(\d+)\/html$/)?.[1]);
     return route.fulfill({ json: { html: emails[index]?.html ?? null } });
   });
   await page.route('**/api/bootstrap?*', (route) => route.fulfill({ json: data }));
+  return data;
 }
 
 test('anchors message actions to their trigger and links to Gmail', async ({ page }) => {
@@ -125,7 +128,9 @@ test('shows shared conversation context by default and lets each participant be 
   await expect(overviewRow).not.toContainText(
     /Sarah Mitchell|Taylor Park|Morgan Lee|Interview scheduling summary/,
   );
-  await expect(overviewRow.getByText('To reply', { exact: true })).toBeVisible();
+  const overviewDate = overviewRow.locator('time');
+  await expect(overviewDate).toBeVisible();
+  await expect(overviewDate).toHaveAttribute('datetime', '2026-11-17T10:00:00Z');
   await overviewRow.click();
   await expect(page).toHaveURL(/#conversations\/sarah$/);
 
@@ -178,6 +183,55 @@ test('shows shared conversation context by default and lets each participant be 
   await expect(note).toBeHidden();
   await notes.click();
   await expect(note).toBeVisible();
+});
+
+test('conversation rows align dates and text and share hover styling across views', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-01T10:00:00Z'));
+  await useConversation(
+    page,
+    [{ body: 'Can you make it?' }, { from: 'Taylor Park', fromEmail: 'taylor@example.com' }],
+    undefined,
+    true,
+    (data) => {
+      data.cases.push({
+        ...data.cases[0],
+        id: 'coffee',
+        title: 'Coffee catch-up',
+        updatedAt: '2026-11-18T10:00:00Z',
+      });
+    },
+  );
+  const single = page.getByRole('button', { name: /Sarah Mitchell.*Coffee catch-up/ });
+  const group = page.getByRole('button', { name: /Confirm your second interview/ });
+  const groupDate = group.locator('time');
+
+  for (const view of ['overview', 'conversations']) {
+    await page.goto(`/#${view}`);
+    await expect(single.locator('.sender-avatar')).toHaveCount(1);
+    await expect(group.locator('.sender-avatar')).toHaveCount(2);
+    const singleHeading = (await single.locator('.conversation-row-heading').boundingBox())!;
+    const groupHeading = (await group.locator('.conversation-row-heading').boundingBox())!;
+    expect(groupHeading.x).toBe(singleHeading.x);
+    const singleDateBox = (await single.locator('time').boundingBox())!;
+    const groupDateBox = (await groupDate.boundingBox())!;
+    expect(groupDateBox.x + groupDateBox.width).toBe(singleDateBox.x + singleDateBox.width);
+    const singleDateOffset = singleDateBox.y - singleHeading.y;
+    const groupDateOffset = groupDateBox.y - groupHeading.y;
+    expect(Math.abs(groupDateOffset - singleDateOffset)).toBeLessThan(0.5);
+    await expect(groupDate).toHaveText('17 Nov');
+    await group.hover();
+    await expect(group).toHaveCSS('background-color', 'rgb(240, 240, 243)');
+    await expect(group).toHaveCSS('transition-property', 'background-color');
+  }
+
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/#overview');
+  await single.press('Tab');
+  await expect(group).toBeFocused();
+  await expect(group).toHaveCSS('outline-offset', '-2px');
+  await expect(groupDate).toBeInViewport();
+  await expect(group).toHaveCSS('transition-property', 'none');
 });
 
 async function showFullMail(page: Page, message: Locator) {

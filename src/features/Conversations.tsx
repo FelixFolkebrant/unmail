@@ -1,14 +1,12 @@
 import { MoreHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { isClosed } from '../../shared/types';
-import { ProjectTags } from '../components/ProjectTags';
 import { Button, Empty, IconButton, Popover, Tabs } from '../components/ui';
-import { relative } from '../lib/format';
 import { useCaseTab } from '../lib/navigation';
 import { useStore } from '../lib/store';
 import { usePresence } from '../lib/usePresence';
 
-import { ConversationAvatars } from './conversations/ConversationAvatars';
+import { ConversationRow } from './conversations/ConversationRow';
 import { ConversationThread } from './conversations/ConversationThread';
 import { useConversationPreviews } from './conversations/useConversationPreviews';
 
@@ -111,29 +109,13 @@ export function Conversations() {
           </div>
           <div className="conversation-rows">
             {items.length ? (
-              items.map(({ item, participants, contactName, excerpt }) => (
-                <button
-                  type="button"
-                  className={`conversation-row ${selected?.item.id === item.id ? 'selected' : ''}`}
-                  key={item.id}
-                  onClick={() => navigate('conversations', item.id)}
-                  aria-pressed={selected?.item.id === item.id}
-                >
-                  <ConversationAvatars participants={participants} />
-                  <div className="conversation-row-copy">
-                    <div className="conversation-row-heading flex items-baseline justify-between gap-row">
-                      {contactName ? (
-                        <strong className="min-w-0 truncate">{contactName}</strong>
-                      ) : (
-                        <h3>{item.title}</h3>
-                      )}
-                      <time>{relative(item.updatedAt)}</time>
-                    </div>
-                    {contactName && <h3>{item.title}</h3>}
-                    {excerpt && <p>{excerpt}</p>}
-                    <ProjectTags caseId={item.id} />
-                  </div>
-                </button>
+              items.map((preview) => (
+                <ConversationRow
+                  key={preview.item.id}
+                  preview={preview}
+                  selected={selected?.item.id === preview.item.id}
+                  onOpen={() => navigate('conversations', preview.item.id)}
+                />
               ))
             ) : (
               <Empty title="No conversations" />

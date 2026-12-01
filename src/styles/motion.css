@@ -27,6 +27,13 @@
   transition: transform 100ms var(--motion-ease);
 }
 
+.conversation-row {
+  transition: background-color 120ms var(--motion-ease);
+}
+.conversation-avatars > .sender-avatar:first-child {
+  transition: box-shadow 120ms var(--motion-ease);
+}
+
 .toast {
   transition:
     opacity 80ms var(--motion-ease),
@@ -139,6 +146,8 @@
   .tab-indicator[data-animate],
   .context-section > summary svg,
   .thread-message-details > summary svg,
+  .conversation-row,
+  .conversation-avatars > .sender-avatar:first-child,
   .toast,
   .popover,
   .modal,
