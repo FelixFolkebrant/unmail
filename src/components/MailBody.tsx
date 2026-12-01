@@ -5,7 +5,7 @@ import { api } from '../lib/api';
 import { type MailPreview, previewText, trimHtmlPreview } from '../lib/mailPreview';
 import { Button } from './ui';
 
-function mailDocument(html: string, preview?: MailPreview) {
+function sanitizeMail(html: string) {
   const root = DOMPurify.sanitize(html, {
     USE_PROFILES: { html: true },
     WHOLE_DOCUMENT: true,
@@ -13,10 +13,6 @@ function mailDocument(html: string, preview?: MailPreview) {
     FORBID_TAGS: ['area', 'base', 'form', 'input', 'link', 'meta', 'select', 'template', 'textarea'],
     FORBID_ATTR: ['accesskey', 'attributionsrc', 'autofocus', 'download', 'ping', 'referrerpolicy', 'target'],
   });
-  const head = root.querySelector('head');
-  const body = root.querySelector('body');
-  if (!head || !body?.hasChildNodes()) return null;
-
   for (const link of root.querySelectorAll('a[href]')) {
     const href = link.getAttribute('href') || '';
     if (/^(https?:\/\/|mailto:)/i.test(href)) {
@@ -26,6 +22,14 @@ function mailDocument(html: string, preview?: MailPreview) {
       link.removeAttribute('href');
     }
   }
+  return root;
+}
+
+function mailDocument(html: string, preview?: MailPreview, quotedHtml?: string | null) {
+  const root = sanitizeMail(html);
+  const head = root.querySelector('head');
+  const body = root.querySelector('body');
+  if (!head || !body?.hasChildNodes()) return null;
 
   const policy = root.ownerDocument.createElement('meta');
   policy.httpEquiv = 'Content-Security-Policy';
@@ -41,7 +45,10 @@ function mailDocument(html: string, preview?: MailPreview) {
     img, table { max-width: 100%; }
   `;
   head.prepend(policy, referrer, style);
-  if (preview) trimHtmlPreview(body, preview);
+  if (preview) {
+    const original = quotedHtml ? sanitizeMail(quotedHtml).querySelector('body') : null;
+    trimHtmlPreview(body, preview, original);
+  }
   return `<!doctype html>${root.outerHTML}`;
 }
 
@@ -120,20 +127,25 @@ function TextMail({ body, className = '', plain, preview }: TextMailProps) {
 }
 
 function OriginalBody({ message, className = '', plain, defer, preview, onOpenOverlay }: MailBodyProps) {
-  const [html, setHtml] = useState<string | null>();
+  const [source, setSource] = useState<{
+    html: string | null;
+    quotedHtml: string | null;
+    quotedId?: string;
+  }>();
   const placeholder = useRef<HTMLDivElement>(null);
   const { accountId, id } = message;
+  const quotedId = preview?.quotedHtmlId;
   useEffect(() => {
     let active = true;
-    const load = () => {
-      const path = `/accounts/${encodeURIComponent(accountId)}/messages/${encodeURIComponent(id)}/html`;
-      void api<{ html: string | null }>(path)
-        .then((result) => {
-          if (active) setHtml(result.html);
-        })
-        .catch(() => {
-          if (active) setHtml(null);
-        });
+    const fetchHtml = (messageId: string) => {
+      const path = `/accounts/${encodeURIComponent(accountId)}/messages/${encodeURIComponent(messageId)}/html`;
+      return api<{ html: string | null }>(path)
+        .then((result) => result.html)
+        .catch(() => null);
+    };
+    const load = async () => {
+      const [html, quotedHtml] = await Promise.all([fetchHtml(id), quotedId ? fetchHtml(quotedId) : null]);
+      if (active) setSource({ html, quotedHtml, quotedId });
     };
     let observer: IntersectionObserver | undefined;
     if (defer && placeholder.current) {
@@ -141,20 +153,24 @@ function OriginalBody({ message, className = '', plain, defer, preview, onOpenOv
         (entries) => {
           if (!entries.some((entry) => entry.isIntersecting)) return;
           observer?.disconnect();
-          load();
+          void load();
         },
         { root: placeholder.current.closest('.thread-scroll'), rootMargin: '240px 0px' },
       );
       observer.observe(placeholder.current);
     } else {
-      load();
+      void load();
     }
     return () => {
       active = false;
       observer?.disconnect();
     };
-  }, [accountId, id, defer]);
-  const document = useMemo(() => (html ? mailDocument(html, preview) : null), [html, preview]);
+  }, [accountId, id, quotedId, defer]);
+  const quotedHtml = source?.quotedId === quotedId ? source?.quotedHtml : null;
+  const document = useMemo(
+    () => (source?.html ? mailDocument(source.html, preview, quotedHtml) : null),
+    [source?.html, preview, quotedHtml],
+  );
   if (document) {
     return (
       <HtmlMail
@@ -165,7 +181,7 @@ function OriginalBody({ message, className = '', plain, defer, preview, onOpenOv
       />
     );
   }
-  if (html === undefined) {
+  if (source === undefined) {
     const loadingBody = (
       <TextMail body={message.snippet || message.subject} plain={plain} className={className} />
     );

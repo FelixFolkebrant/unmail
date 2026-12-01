@@ -53,6 +53,7 @@ export interface Mail {
   labels: string[];
   messageId?: string;
   attachments: (Document & { gmailAttachmentId?: string })[];
+  attachmentsChecked?: true;
 }
 export interface Tracking {
   stage: string;

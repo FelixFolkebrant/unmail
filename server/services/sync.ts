@@ -4,6 +4,7 @@ import {
   type Gmail,
   type GmailHistory,
   type GmailMessage,
+  parseGmailAttachments,
   parseGmailMessage,
   shouldArchive,
 } from '../providers/gmail.ts';
@@ -134,6 +135,30 @@ export class SyncService {
       throw new LoggedMailboxError(detail, id);
     }
   }
+  private async refreshAttachments(accountId: string) {
+    const pending = this.store
+      .messages(accountId)
+      .filter((message) => message.attachments.length && !message.attachmentsChecked)
+      .slice(-20)
+      .reverse();
+    for (const mail of pending) {
+      const attachments = await atStep(
+        {
+          summary: 'Unmail couldn’t check a message’s attachments in Gmail.',
+          reference: `Gmail message ${mail.id}`,
+        },
+        async () => {
+          try {
+            return parseGmailAttachments(await this.gmail.message(accountId, mail.id));
+          } catch (error) {
+            if (error instanceof ProviderError && error.status === 404) return mail.attachments;
+            throw error;
+          }
+        },
+      );
+      this.store.saveMessageAttachments(accountId, mail.id, attachments);
+    }
+  }
   async backfill(accountId: string, count: number) {
     return this.withLock(accountId, async () => {
       const account = this.store.account(accountId);
@@ -169,6 +194,7 @@ export class SyncService {
         } while (pageToken && ids.length < count);
         let imported = 0;
         for (const id of ids.reverse()) if (await this.process(accountId, id)) imported++;
+        await this.refreshAttachments(accountId);
         this.store.saveAccount(
           {
             ...(this.store.account(accountId) || account),
@@ -221,6 +247,7 @@ export class SyncService {
         } while (pageToken);
         let imported = 0;
         for (const id of ids) if (await this.process(accountId, id)) imported++;
+        await this.refreshAttachments(accountId);
         this.store.saveAccount(
           {
             ...(this.store.account(accountId) || account),

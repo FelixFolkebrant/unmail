@@ -50,11 +50,9 @@ export function registerDocumentsRoutes(app: Express, context: RouteContext) {
   app.get('/api/accounts/:accountId/messages/:id/attachments/:attachmentId', async (req, res) => {
     const mail = store.message(selected(req.params.accountId).id, req.params.id);
     const doc = mail?.attachments.find((d) => d.id === req.params.attachmentId);
-    if (!doc?.gmailAttachmentId) return res.status(404).json({ error: 'Attachment not found.' });
-    const data = await gmail.call<{ data: string }>(
-      req.params.accountId,
-      `messages/${encodeURIComponent(req.params.id)}/attachments/${encodeURIComponent(doc.gmailAttachmentId)}`,
-    );
-    res.attachment(doc.name).type(doc.mimeType).send(Buffer.from(data.data, 'base64url'));
+    if (!doc) return res.status(404).json({ error: 'Attachment not found.' });
+    const data = await gmail.attachmentData(req.params.accountId, req.params.id, doc);
+    if (!data) return res.status(404).json({ error: 'Attachment not found.' });
+    res.attachment(doc.name).type(doc.mimeType).send(data);
   });
 }
