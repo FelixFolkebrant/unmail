@@ -43,108 +43,117 @@ export function Conversations() {
     .map(previewFor);
   const selected = items.find(({ item }) => item.id === selectedId) || items[0];
   return (
-    <main
-      className={`conversations-workspace ${selectedId ? 'thread-selected' : ''} ${contextPresent ? 'with-context' : ''}`}
-    >
-      <section className="conversation-list">
-        <header className="painted">
-          <div className="flex items-center justify-between gap-row">
-            <h1>Conversations</h1>
-            <Popover
-              trigger={(toggle, open) => (
-                <IconButton label="Filter conversations" aria-expanded={open} onClick={toggle}>
-                  <MoreHorizontal size={20} />
-                </IconButton>
-              )}
-            >
-              <div className="filter-form">
-                <label>
-                  Search
-                  <input
-                    placeholder="Find a conversation…"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                </label>
-                <Button variant="ghost" data-close onClick={() => setTab(tab === 'done' ? 'all' : 'done')}>
-                  {tab === 'done' ? 'Show active' : 'Show done'}
-                </Button>
+    <main className={`workspace${selectedId ? ' thread-selected' : ''}`}>
+      <div
+        className={`panel workspace-surface conversations-workspace ${contextPresent ? 'with-context' : ''}`}
+      >
+        <section className="conversation-list">
+          <div className="conversation-list-tools">
+            <header className="conversation-banner painted">
+              <div>
+                <h1>Conversations</h1>
+                <p className="mt-1 text-caption tabular-nums">
+                  {tab === 'done' ? all.filter(isClosed).length : active.length} threads
+                </p>
               </div>
-            </Popover>
-          </div>
-          <p className="header-count">
-            {tab === 'done' ? all.filter(isClosed).length : active.length} threads
-          </p>
-          <Tabs
-            value={tab}
-            onChange={setTab}
-            tabs={
-              tab === 'done'
-                ? [
-                    { id: 'done', label: 'Done' },
-                    { id: 'all', label: 'All', count: active.length },
-                  ]
-                : [
-                    { id: 'all', label: 'All', count: active.length },
-                    {
-                      id: 'reply',
-                      label: 'To reply',
-                      count: active.filter((c) => c.status !== 'waiting').length,
-                    },
-                    {
-                      id: 'waiting',
-                      label: 'Waiting',
-                      count: active.filter((c) => c.status === 'waiting').length,
-                    },
-                  ]
-            }
-          />
-        </header>
-        <div className="conversation-rows">
-          {items.length ? (
-            items.map(({ item, participants, contactName, excerpt }) => (
-              <button
-                type="button"
-                className={`conversation-row ${selected?.item.id === item.id ? 'selected' : ''}`}
-                key={item.id}
-                onClick={() => navigate('conversations', item.id)}
-                aria-pressed={selected?.item.id === item.id}
+              <Popover
+                trigger={(toggle, open) => (
+                  <IconButton
+                    className="text-paper [&:hover]:bg-paper/20 [&:hover]:text-paper focus-visible:outline-paper"
+                    label="Filter conversations"
+                    aria-expanded={open}
+                    onClick={toggle}
+                  >
+                    <MoreHorizontal size={20} />
+                  </IconButton>
+                )}
               >
-                <ConversationAvatars participants={participants} />
-                <div className="conversation-row-copy">
-                  <div className="conversation-row-heading flex items-baseline justify-between gap-row">
-                    {contactName ? (
-                      <strong className="min-w-0 truncate">{contactName}</strong>
-                    ) : (
-                      <h3>{item.title}</h3>
-                    )}
-                    <time>{relative(item.updatedAt)}</time>
-                  </div>
-                  {contactName && <h3>{item.title}</h3>}
-                  {excerpt && <p>{excerpt}</p>}
+                <div className="filter-form">
+                  <label>
+                    Search
+                    <input
+                      placeholder="Find a conversation…"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                    />
+                  </label>
+                  <Button variant="ghost" data-close onClick={() => setTab(tab === 'done' ? 'all' : 'done')}>
+                    {tab === 'done' ? 'Show active' : 'Show done'}
+                  </Button>
                 </div>
-              </button>
-            ))
-          ) : (
-            <Empty title="No conversations" />
-          )}
-        </div>
-      </section>
-      {selected ? (
-        <ConversationThread
-          key={selected.item.id}
-          item={selected.item}
-          messages={selected.messages}
-          participants={selected.participants}
-          contextOpen={contextOpen}
-          contextPresent={contextPresent}
-          setContextOpen={setContextOpen}
-        />
-      ) : (
-        <div className="conversation-thread">
-          <Empty title="Select a conversation" />
-        </div>
-      )}
+              </Popover>
+            </header>
+            <Tabs
+              value={tab}
+              onChange={setTab}
+              tabs={
+                tab === 'done'
+                  ? [
+                      { id: 'done', label: 'Done' },
+                      { id: 'all', label: 'All', count: active.length },
+                    ]
+                  : [
+                      { id: 'all', label: 'All', count: active.length },
+                      {
+                        id: 'reply',
+                        label: 'To reply',
+                        count: active.filter((c) => c.status !== 'waiting').length,
+                      },
+                      {
+                        id: 'waiting',
+                        label: 'Waiting',
+                        count: active.filter((c) => c.status === 'waiting').length,
+                      },
+                    ]
+              }
+            />
+          </div>
+          <div className="conversation-rows">
+            {items.length ? (
+              items.map(({ item, participants, contactName, excerpt }) => (
+                <button
+                  type="button"
+                  className={`conversation-row ${selected?.item.id === item.id ? 'selected' : ''}`}
+                  key={item.id}
+                  onClick={() => navigate('conversations', item.id)}
+                  aria-pressed={selected?.item.id === item.id}
+                >
+                  <ConversationAvatars participants={participants} />
+                  <div className="conversation-row-copy">
+                    <div className="conversation-row-heading flex items-baseline justify-between gap-row">
+                      {contactName ? (
+                        <strong className="min-w-0 truncate">{contactName}</strong>
+                      ) : (
+                        <h3>{item.title}</h3>
+                      )}
+                      <time>{relative(item.updatedAt)}</time>
+                    </div>
+                    {contactName && <h3>{item.title}</h3>}
+                    {excerpt && <p>{excerpt}</p>}
+                  </div>
+                </button>
+              ))
+            ) : (
+              <Empty title="No conversations" />
+            )}
+          </div>
+        </section>
+        {selected ? (
+          <ConversationThread
+            key={selected.item.id}
+            item={selected.item}
+            messages={selected.messages}
+            participants={selected.participants}
+            contextOpen={contextOpen}
+            contextPresent={contextPresent}
+            setContextOpen={setContextOpen}
+          />
+        ) : (
+          <div className="conversation-thread">
+            <Empty title="Select a conversation" />
+          </div>
+        )}
+      </div>
     </main>
   );
 }

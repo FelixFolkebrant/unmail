@@ -5,6 +5,7 @@
 @import "./styles/base.css";
 @import "./styles/workspace.css";
 @import "./styles/conversations.css";
+@import "./styles/overview.css";
 @import "./styles/dashboard-mail.css";
 @import "./styles/overlays.css";
 @import "./styles/motion.css";

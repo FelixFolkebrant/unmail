@@ -50,7 +50,11 @@ function SearchContent({ query, onQueryChange, onClose, inline = false }: Search
     >
       <div className={inline ? 'overview-search-field' : undefined}>
         <label className="search-dialog-input">
-          <Search size={19} aria-hidden="true" />
+          {inline ? (
+            <img src="/icons/pantheon/search-field.svg" alt="" />
+          ) : (
+            <Search size={19} aria-hidden="true" />
+          )}
           <input
             ref={inputRef}
             autoFocus={!inline}
@@ -60,6 +64,7 @@ function SearchContent({ query, onQueryChange, onClose, inline = false }: Search
             onChange={(e) => onQueryChange(e.target.value)}
           />
         </label>
+        {inline && !query && <kbd>{/Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘ K' : 'Ctrl K'}</kbd>}
         {inline && query && (
           <IconButton
             label="Clear search"

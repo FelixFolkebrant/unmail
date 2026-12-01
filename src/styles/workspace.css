@@ -44,6 +44,10 @@
   font-size: 13px;
   line-height: 1.5;
 }
+.status-banner.ready {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
 .status-banner.attention,
 .attention {
   background: var(--color-warning-soft);
@@ -106,12 +110,14 @@
   margin-top: 30px;
 }
 [data-page="updates"] .split-layout {
-  grid-template-columns: minmax(0, 1fr) clamp(42%, 820px, min(57%, 100% - 320px));
-  gap: 13px;
+  grid-template-columns: minmax(0, 1fr) clamp(57%, 720px, 66%);
 }
-@media (width > 900px) {
-  .updates-list {
-    padding: 10px 12px;
+.updates-list {
+  container-type: inline-size;
+}
+@media (max-width: 1250px) {
+  [data-page="updates"] .split-layout {
+    grid-template-columns: minmax(0, 1fr) max(290px, 57%);
   }
 }
 .list-panel > .list-tools {
@@ -176,7 +182,7 @@
 }
 .digest-copy strong {
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 24px;
 }
 .digest-select small {
@@ -185,7 +191,7 @@
   margin-right: 18px;
 }
 .update-row .icon-button {
-  color: var(--color-slate);
+  color: var(--color-success);
 }
 .update-detail {
   padding: 15px 23px 24px;
@@ -224,7 +230,7 @@
 }
 .event-check {
   flex: none;
-  color: var(--color-ink);
+  color: var(--color-success);
 }
 .update-events h3 {
   font-size: 13px;
@@ -346,8 +352,8 @@
   white-space: nowrap;
 }
 .stages > .current {
-  background: var(--color-line);
-  color: var(--color-ink);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
   font-weight: 500;
 }
 .stages button:hover {
@@ -370,9 +376,10 @@
 }
 .event-card {
   border-radius: 6px;
-  background: var(--color-soft);
+  border: 1px solid var(--color-line);
+  background: var(--color-subtle);
   padding: 16px;
-  margin-top: 28px;
+  margin-top: 20px;
 }
 .event-card h3 {
   font-size: 15px;
@@ -396,7 +403,7 @@
   }
 }
 
-@media (max-width: 1100px) {
+@container (max-width: 430px) {
   .digest-select {
     grid-template-columns: 29px minmax(0, 1fr);
     gap: 3px 12px;
@@ -491,10 +498,7 @@
   .detail-from {
     margin-top: 26px;
   }
-  .tracking-workspace .view-header .tabs {
-    gap: 22px;
-  }
-  .tracking-workspace .view-header .tabs button {
+  .tracking-workspace .workspace-tabs .tabs button {
     font-size: 12px;
   }
   .list-panel > .list-tools {

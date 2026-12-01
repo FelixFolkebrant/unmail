@@ -40,12 +40,12 @@ test('tracking distinguishes the latest known update from a pickup-ready item', 
   await expect(pickup.getByText('Ready for pickup', { exact: true })).toBeVisible();
   await expect(pickup.locator('.stage-track i:not(.reached)')).toHaveCount(0);
   for (const [row, icon] of [
-    [pickup, 'map-pin'],
-    [shipping, 'truck'],
-    [review, 'file-search'],
-    [processing, 'loader-circle'],
+    [pickup, 'img[src$="/pin.svg"]'],
+    [shipping, 'img[src$="/truck.svg"]'],
+    [review, 'img[src$="/review.svg"]'],
+    [processing, '.lucide-loader-circle'],
   ] as const) {
-    await expect(row.locator(`.delivery-meta small .lucide-${icon}`)).toBeVisible();
+    await expect(row.locator(`.delivery-meta small ${icon}`)).toBeVisible();
   }
   for (const row of [shipping, review, processing]) {
     await expect(row.locator('.stage-track .current')).toHaveCount(1);
@@ -56,17 +56,24 @@ test('tracking distinguishes the latest known update from a pickup-ready item', 
     const bounds = await deliveries.locator('.stage-track').evaluateAll((bars) =>
       bars.map((bar) => {
         const rect = bar.getBoundingClientRect();
-        const row = bar.closest('button')!.getBoundingClientRect();
-        return { left: rect.left, right: rect.right, rowLeft: row.left, rowRight: row.right };
+        const button = bar.closest('button')!;
+        const row = button.getBoundingClientRect();
+        const style = getComputedStyle(button);
+        return {
+          left: rect.left,
+          right: rect.right,
+          expectedLeft: row.left + Number.parseFloat(style.paddingLeft),
+          expectedRight: row.right - Number.parseFloat(style.paddingRight),
+        };
       }),
     );
     for (const bar of bounds) {
       expect(bar.left).toBeCloseTo(bounds[0].left, 1);
       expect(bar.right).toBeCloseTo(bounds[0].right, 1);
-      expect(bar.left).toBeCloseTo(bar.rowLeft, 1);
-      expect(bar.right).toBeCloseTo(bar.rowRight, 1);
+      expect(bar.left).toBeCloseTo(bar.expectedLeft, 1);
+      expect(bar.right).toBeCloseTo(bar.expectedRight, 1);
     }
-    await expect(deliveries.locator('svg')).toHaveCount(4);
+    await expect(deliveries.locator('.delivery-meta small :is(img, svg)')).toHaveCount(4);
     await expect(deliveries.getByText('Ongoing', { exact: true })).toHaveCount(0);
     await expect(deliveries.getByText('Ready to collect', { exact: true })).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath(`tracking-overview-${width}.png`) });

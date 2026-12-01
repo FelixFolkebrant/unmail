@@ -218,54 +218,57 @@ export function Tasks() {
     );
   return (
     <main className="workspace">
-      <ViewHeader title="Tasks" count={`${open.length} ${open.length === 1 ? 'task' : 'tasks'}`}>
-        <Tabs
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            { id: 'open', label: 'Open', count: open.length },
-            { id: 'completed', label: 'Completed' },
-          ]}
-        />
-      </ViewHeader>
-      <div className="split-layout">
-        <div className="panel list-panel tasks-list">
-          <div className="group-heading list-tools flex items-center justify-between gap-row">
-            <ViewTools
-              sort={sort}
-              onSort={setSort}
-              filters={filters}
-              onFilter={setFilters}
-              items={all}
-              allowSnoozed
-            />
+      <ViewHeader title="Tasks" count={`${open.length} ${open.length === 1 ? 'task' : 'tasks'}`} />
+      <div className="panel workspace-surface split-surface">
+        <div className="workspace-tabs">
+          <Tabs
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { id: 'open', label: 'Open', count: open.length },
+              { id: 'completed', label: 'Completed' },
+            ]}
+          />
+        </div>
+        <div className="split-layout">
+          <div className="list-panel tasks-list">
+            <div className="group-heading list-tools flex items-center justify-between gap-row">
+              <ViewTools
+                sort={sort}
+                onSort={setSort}
+                filters={filters}
+                onFilter={setFilters}
+                items={all}
+                allowSnoozed
+              />
+            </div>
+            {!items.length ? (
+              <Empty
+                title={
+                  tab === 'completed'
+                    ? 'No completed tasks'
+                    : filters.query || filters.source
+                      ? 'No matching tasks'
+                      : 'No open tasks'
+                }
+              />
+            ) : tab === 'completed' || sort !== 'priority' ? (
+              group(tab === 'completed' ? 'Completed' : 'Tasks', items)
+            ) : (
+              <>
+                {group('Needs attention', attention)}
+                {group('Up next', upcoming)}
+              </>
+            )}
           </div>
-          {!items.length ? (
-            <Empty
-              title={
-                tab === 'completed'
-                  ? 'No completed tasks'
-                  : filters.query || filters.source
-                    ? 'No matching tasks'
-                    : 'No open tasks'
-              }
-            />
-          ) : tab === 'completed' || sort !== 'priority' ? (
-            group(tab === 'completed' ? 'Completed' : 'Tasks', items)
+          {selected ? (
+            <TaskDetail key={selected.id} item={selected} />
           ) : (
-            <>
-              {group('Needs attention', attention)}
-              {group('Up next', upcoming)}
-            </>
+            <div className="panel detail-panel">
+              <Empty title="Select a task" />
+            </div>
           )}
         </div>
-        {selected ? (
-          <TaskDetail key={selected.id} item={selected} />
-        ) : (
-          <div className="panel detail-panel">
-            <Empty title="Select a task" />
-          </div>
-        )}
       </div>
     </main>
   );

@@ -18,6 +18,15 @@ test('reference screens render on desktop and mobile without horizontal overflow
     await page.goto(`/#${route}`);
     await expect(page.locator('main')).toBeVisible();
     await expect(page.locator('.app-loading')).toHaveCount(0);
+    if (route === 'conversations/sarah') {
+      await expect(page.getByRole('heading', { name: 'Conversations', exact: true })).toBeVisible();
+      await expect(page.locator('.conversation-list').getByRole('heading', { level: 1 })).toHaveText(
+        'Conversations',
+      );
+      const thread = await page.locator('.thread-header').boundingBox();
+      const workspace = await page.locator('main').boundingBox();
+      expect(thread!.y - workspace!.y).toBeLessThan(24);
+    }
     await page.screenshot({
       path: testInfo.outputPath(`${route.replace('/', '-')}-desktop.png`),
       fullPage: true,
@@ -58,6 +67,38 @@ test('reference screens render on desktop and mobile without horizontal overflow
   expect((menu?.x || 0) + (menu?.width || 0)).toBeLessThanOrEqual(390);
   await page.getByRole('button', { name: 'Default', exact: true }).click();
   expect(errors).toEqual([]);
+});
+
+test('sidebar collapses to icons and remembers the chosen width', async ({ page }) => {
+  await page.goto('/#overview');
+  const sidebar = page.locator('.sidebar');
+  const navigation = page.getByRole('navigation', { name: 'Main navigation' });
+  const overview = navigation.getByRole('button', { name: 'Overview', exact: true });
+  const collapse = sidebar.getByRole('button', { name: 'Collapse sidebar' });
+  const expand = sidebar.getByRole('button', { name: 'Expand sidebar' });
+  await expect(collapse).toHaveAttribute('aria-expanded', 'true');
+  await expect(overview.getByText('Overview')).toBeVisible();
+  const expandedWidth = (await sidebar.boundingBox())!.width;
+
+  await collapse.focus();
+  await collapse.press('Enter');
+  await expect(expand).toHaveAttribute('aria-expanded', 'false');
+  await expect(expand).toBeFocused();
+  await expect(overview.getByText('Overview')).toBeHidden();
+  expect((await sidebar.boundingBox())!.width).toBeLessThan(expandedWidth);
+
+  await navigation.getByRole('button', { name: /^Conversations/ }).click();
+  await expect(page).toHaveURL(/#conversations$/);
+  await page.reload();
+  await expect(expand).toBeVisible();
+  await expand.click();
+  await expect(overview.getByText('Overview')).toBeVisible();
+  expect((await sidebar.boundingBox())!.width).toBe(expandedWidth);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(collapse).toBeHidden();
+  await expect(overview).toBeVisible();
+  await expect(overview.getByText('Overview')).toBeHidden();
 });
 
 test('overview keeps Conversations, Tracking, and Tasks above the Updates row', async ({ page }) => {
@@ -138,12 +179,25 @@ test('overview search replaces the dashboard until cleared or dismissed', async 
 
 test('overview actions open the selected case and updates tools filter the list', async ({ page }) => {
   await page.goto('/#overview');
+  const search = page.getByRole('button', { name: 'Search', exact: true });
+  await search.click();
+  await expect(page.getByRole('dialog', { name: 'Search mail' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(search).toBeFocused();
+
   const task = page.getByRole('checkbox', { name: 'Complete Update your payment method', exact: true });
   await task.focus();
   await task.press('Space');
   await expect(task).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(task).toHaveCount(1);
+
+  const pickup = page.getByRole('checkbox', { name: 'Mark Sony WH-1000XM5 headphones collected' });
+  await pickup.focus();
+  await pickup.press('Space');
+  await expect(pickup).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(pickup).toHaveCount(1);
 
   await page.getByRole('button', { name: /GitHub 4 pull requests merged/ }).click();
   await expect(page).toHaveURL(/#updates\/github$/);
@@ -195,21 +249,31 @@ test('overview limits update previews and scrolls longer lists', async ({ page }
   });
   await page.goto('/#overview');
   await expect(page.locator('.digest-story')).toHaveCount(3);
-  await expect(page.getByRole('button', { name: '1 more update' })).toBeVisible();
-  for (const selector of ['.conversation-preview', '.deliveries', '.task-preview']) {
+  const updates = page.locator('.digest-strip').getByRole('button', { name: /^Updates / });
+  await expect(updates).toHaveText('Updates 4');
+  for (const [selector, visibleRows] of [
+    ['.conversation-preview', 4],
+    ['.deliveries', 3],
+    ['.task-preview', 4],
+  ] as const) {
     const dimensions = await page.locator(selector).evaluate((element) => ({
       height: element.clientHeight,
       scrollHeight: element.scrollHeight,
       rowHeight: element.firstElementChild!.getBoundingClientRect().height,
+      rowGap: Number.parseFloat(getComputedStyle(element).rowGap) || 0,
     }));
-    expect(dimensions.height).toBe(dimensions.rowHeight * 4);
+    expect(dimensions.height).toBe(
+      dimensions.rowHeight * visibleRows + dimensions.rowGap * (visibleRows - 1),
+    );
     expect(dimensions.scrollHeight).toBeGreaterThan(dimensions.height);
   }
   await page.getByRole('button', { name: 'Mark 4 pull requests merged seen' }).click();
-  await expect(page.getByRole('button', { name: '1 more update' })).toHaveCount(0);
+  await expect(updates).toHaveText('Updates 3');
   await expect(page.getByRole('button', { name: 'Mark 4 pull requests merged seen' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect(page.getByRole('button', { name: '1 more update' })).toBeVisible();
+  await expect(updates).toHaveText('Updates 4');
+  await updates.click();
+  await expect(page).toHaveURL(/#updates$/);
 });
 
 test('tasks complete, undo, snooze, persist, and unsnooze', async ({ page }) => {

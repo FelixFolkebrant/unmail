@@ -86,8 +86,8 @@ export default function App() {
       <Overview />
     );
   return (
-    <div ref={ref} data-page={page} className={`app ${page === 'conversations' ? 'conversation-app' : ''}`}>
-      <Sidebar onAccount={() => setAccount(true)} />
+    <div ref={ref} data-page={page} className="app">
+      <Sidebar onAccount={() => setAccount(true)} onSearch={() => setSearch(true)} />
       {loading && !data ? (
         <div className="app-loading">
           <LoaderCircle className="motion-safe:animate-spin" size={25} />

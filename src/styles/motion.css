@@ -13,11 +13,8 @@
   top: 0;
   left: 0;
   height: 2px;
-  background: var(--color-ink);
+  background: var(--color-accent);
   pointer-events: none;
-}
-.painted .tab-indicator {
-  background: var(--color-paper);
 }
 .tab-indicator[data-animate="true"] {
   transition:

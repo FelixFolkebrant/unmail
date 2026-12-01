@@ -4,48 +4,61 @@
   --text-caption: 11px;
   --text-control: 13px;
   --leading-control: 18px;
-  --radius-control: 6px;
+  --radius-control: 7px;
+  --radius-panel: 12px;
   --spacing-row: 12px;
 }
 
 @theme static {
   --color-*: initial;
+  --color-canvas: #f6f6f8;
   --color-paper: #fff;
-  --color-subtle: #fafafa;
-  --color-soft: #f2f2f4;
-  --color-selected: #f4f4f4;
-  --color-line: #e1e2e5;
-  --color-line-strong: #d8dce3;
+  --color-surface-line: #e2e2e7;
+  --color-control-line: #c9cad3;
+  --color-secondary: #5d5e68;
+  --color-brand: #020a35;
+  --color-accent: #6658c8;
+  --color-accent-hover: #5143ac;
+  --color-accent-soft: #f0eff8;
+  --color-success: #498370;
+  --color-success-soft: #edf4f0;
+  --color-progress-complete: #7aa08d;
+  --color-progress-rail: #ececf1;
+  --color-subtle: #fafafb;
+  --color-soft: #f0f0f3;
+  --color-selected: #e9e9ee;
+  --color-line: #e8e8ec;
+  --color-line-strong: #dedee5;
 
-  --color-text: #5c5c5c;
-  --color-muted: #737373;
-  --color-faint: #9b9b9b;
-  --color-icon: #696969;
-  --color-slate: #888c98;
-  --color-ink: #232d3f;
-  --color-ink-hover: #141c2c;
-  --color-progress: #697389;
+  --color-text: #24252b;
+  --color-muted: #6d6f7a;
+  --color-faint: #747680;
+  --color-icon: #777983;
+  --color-slate: #777983;
+  --color-ink: #24252b;
+  --color-ink-hover: #020a35;
+  --color-progress: #9692ba;
 
   --color-art-blue: #002fff;
   --color-art-shade: #111727;
-  --color-scrim: #171d2d58;
-  --color-profile: #ff00ae;
+  --color-scrim: #020a3540;
+  --color-profile: #e8e3f5;
 
   --color-warning: #965c17;
   --color-warning-soft: #f8f0e3;
   --color-danger: #a5523c;
   --color-danger-line: #e6cab7;
 
-  --color-conversation: #666d92;
-  --color-conversation-soft: #eef0f7;
-  --color-reply-soft: #eceef3;
+  --color-conversation: #6658c8;
+  --color-conversation-soft: #f1eff8;
+  --color-reply-soft: #f1eff8;
 
-  --color-avatar-blue: #455a66;
-  --color-avatar-blue-soft: #e3ebef;
-  --color-avatar-sand: #6a513a;
-  --color-avatar-sand-soft: #f1e8db;
-  --color-avatar-slate: #515d75;
-  --color-avatar-slate-soft: #e4e8f0;
-  --color-avatar-violet: #625374;
-  --color-avatar-violet-soft: #eae4ef;
+  --color-avatar-blue: #557084;
+  --color-avatar-blue-soft: #e4ecf2;
+  --color-avatar-sand: #796447;
+  --color-avatar-sand-soft: #f2ebdd;
+  --color-avatar-slate: #656584;
+  --color-avatar-slate-soft: #e9e9f3;
+  --color-avatar-violet: #785a89;
+  --color-avatar-violet-soft: #ede6f3;
 }

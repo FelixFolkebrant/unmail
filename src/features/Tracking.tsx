@@ -67,7 +67,7 @@ function TrackingDetail({ item }: { item: Case }) {
       </div>
       <h2>{item.title}</h2>
       {tracking?.deadline && !complete && (
-        <div className={`status-banner ${pickup ? 'attention' : ''}`}>
+        <div className={`status-banner ${pickup ? 'ready' : ''}`}>
           <span>{pickup ? '!' : <Clock3 size={16} />}</span>
           {pickup ? `Collect by ${shortDate(tracking.deadline)}` : `Expected ${due(tracking.deadline)}`}
         </div>
@@ -149,74 +149,77 @@ export function TrackingView() {
   const selected = items.find((i) => i.id === selectedId) || items[0];
   return (
     <main className="workspace tracking-workspace">
-      <ViewHeader title="Tracking">
-        <Tabs
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            { id: 'all', label: 'All tracking' },
-            { id: 'jobs', label: 'Job applications' },
-            { id: 'resolved', label: 'Resolved' },
-          ]}
-        />
-      </ViewHeader>
-      <div className="split-layout">
-        <div className="panel list-panel tracking-list">
-          <div className="group-heading list-tools flex items-center justify-between gap-row">
-            <ViewTools sort={sort} onSort={setSort} filters={filters} onFilter={setFilters} items={all} />
-          </div>
-          <div className="group-heading flex items-center justify-between gap-row">
-            <h4>Latest movement</h4>
-            <span>Last update</span>
-          </div>
-          {items.length ? (
-            items.map((item) => {
-              const pickup = item.tracking?.stage === 'Ready for pickup';
-              const { Icon } = trackingPresentation(item);
-              return (
-                <button
-                  type="button"
-                  key={item.id}
-                  className={`tracking-row ${selected?.id === item.id ? 'selected' : ''}`}
-                  onClick={() => navigate('tracking', item.id)}
-                  aria-pressed={selected?.id === item.id}
-                >
-                  <span className="tracking-icon">
-                    <Icon size={21} aria-hidden="true" />
-                  </span>
-                  <div className="tracking-row-body">
-                    <div className="tracking-row-meta flex items-center justify-between gap-row">
-                      <h3>{item.title}</h3>
-                      <small>{relative(item.updatedAt)}</small>
+      <ViewHeader title="Tracking" />
+      <div className="panel workspace-surface split-surface">
+        <div className="workspace-tabs">
+          <Tabs
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { id: 'all', label: 'All tracking' },
+              { id: 'jobs', label: 'Job applications' },
+              { id: 'resolved', label: 'Resolved' },
+            ]}
+          />
+        </div>
+        <div className="split-layout">
+          <div className="list-panel tracking-list">
+            <div className="group-heading list-tools flex items-center justify-between gap-row">
+              <ViewTools sort={sort} onSort={setSort} filters={filters} onFilter={setFilters} items={all} />
+            </div>
+            <div className="group-heading flex items-center justify-between gap-row">
+              <h4>Latest movement</h4>
+              <span>Last update</span>
+            </div>
+            {items.length ? (
+              items.map((item) => {
+                const pickup = item.tracking?.stage === 'Ready for pickup';
+                const { Icon } = trackingPresentation(item);
+                return (
+                  <button
+                    type="button"
+                    key={item.id}
+                    className={`tracking-row ${selected?.id === item.id ? 'selected' : ''}`}
+                    onClick={() => navigate('tracking', item.id)}
+                    aria-pressed={selected?.id === item.id}
+                  >
+                    <span className="tracking-icon">
+                      <Icon size={21} aria-hidden="true" />
+                    </span>
+                    <div className="tracking-row-body">
+                      <div className="tracking-row-meta flex items-center justify-between gap-row">
+                        <h3>{item.title}</h3>
+                        <small>{relative(item.updatedAt)}</small>
+                      </div>
+                      <p>
+                        {item.who}
+                        {item.context && ` · ${item.context}`}
+                      </p>
+                      <div className="tracking-row-meta flex items-center justify-between gap-row">
+                        <TrackingStatus item={item} />
+                        {item.tracking?.deadline && (
+                          <small>
+                            {pickup ? 'Collect by' : 'Expected'} {shortDate(item.tracking.deadline)}
+                          </small>
+                        )}
+                      </div>
+                      <Stages item={item} />
                     </div>
-                    <p>
-                      {item.who}
-                      {item.context && ` · ${item.context}`}
-                    </p>
-                    <div className="tracking-row-meta flex items-center justify-between gap-row">
-                      <TrackingStatus item={item} />
-                      {item.tracking?.deadline && (
-                        <small>
-                          {pickup ? 'Collect by' : 'Expected'} {shortDate(item.tracking.deadline)}
-                        </small>
-                      )}
-                    </div>
-                    <Stages item={item} />
-                  </div>
-                </button>
-              );
-            })
+                  </button>
+                );
+              })
+            ) : (
+              <Empty title={tab === 'resolved' ? 'No resolved tracking' : 'No tracking items'} />
+            )}
+          </div>
+          {selected ? (
+            <TrackingDetail item={selected} key={selected.id} />
           ) : (
-            <Empty title={tab === 'resolved' ? 'No resolved tracking' : 'No tracking items'} />
+            <div className="panel detail-panel">
+              <Empty title="Select a tracking item" />
+            </div>
           )}
         </div>
-        {selected ? (
-          <TrackingDetail item={selected} key={selected.id} />
-        ) : (
-          <div className="panel detail-panel">
-            <Empty title="Select a tracking item" />
-          </div>
-        )}
       </div>
     </main>
   );

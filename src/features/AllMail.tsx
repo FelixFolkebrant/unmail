@@ -148,243 +148,253 @@ export function AllMail() {
         title="All mail"
         count={`${messages.length} ${messages.length === 1 ? 'message' : 'messages'}`}
       />
-      <div className="mail-filters">
-        <label className="mail-search">
-          <Search size={17} />
-          <input
-            aria-label="Search all mail"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search mail…"
-          />
-        </label>
-        <details className="mail-controls">
-          <summary>Filter, sort &amp; group{hasFilters ? ' •' : ''}</summary>
-          <div className="mail-control-options">
-            <details className="mail-category-filter">
-              <summary>
-                Categories{selectedCategories.length > 0 ? ` (${selectedCategories.length})` : ''}
-              </summary>
-              <div className="mail-category-options">
-                {[...categories, 'uncertain'].map((category) => (
-                  <label key={category}>
-                    <input
-                      type="checkbox"
-                      checked={selectedCategories.includes(category)}
-                      onChange={(event) =>
-                        setSelectedCategories(
-                          event.target.checked
-                            ? [...selectedCategories, category]
-                            : selectedCategories.filter((value) => value !== category),
-                        )
-                      }
-                    />
-                    {category === 'uncertain' ? 'Needs a category' : categoryLabels[category as Category]}
-                  </label>
-                ))}
-              </div>
-            </details>
-            <select
-              aria-label="Filter by date"
-              value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value)}
-            >
-              <option value="all">Any date</option>
-              <option value="today">Today</option>
-              <option value="7">Last 7 days</option>
-              <option value="30">Last 30 days</option>
-              <option value="custom">Custom range</option>
-            </select>
-            {dateFilter === 'custom' && (
-              <>
-                <label>
-                  From{' '}
-                  <input
-                    aria-label="From date"
-                    type="date"
-                    value={dateFrom}
-                    onChange={(e) => setDateFrom(e.target.value)}
-                  />
-                </label>
-                <label>
-                  To{' '}
-                  <input
-                    aria-label="To date"
-                    type="date"
-                    value={dateTo}
-                    onChange={(e) => setDateTo(e.target.value)}
-                  />
-                </label>
-              </>
-            )}
-            <select
-              aria-label="Filter by attachment"
-              value={attachment}
-              onChange={(e) => setAttachment(e.target.value)}
-            >
-              <option value="all">Any attachment</option>
-              <option value="yes">Has attachments</option>
-              <option value="no">No attachments</option>
-            </select>
+      <div className="panel workspace-surface mail-surface">
+        <div className="mail-filters">
+          <label className="mail-search">
+            <Search size={17} />
             <input
-              aria-label="Filter by sender"
-              placeholder="Sender name or email"
-              value={sender}
-              onChange={(e) => setSender(e.target.value)}
+              aria-label="Search all mail"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search mail…"
             />
-            <select
-              aria-label="Filter by direction"
-              value={direction}
-              onChange={(e) => setDirection(e.target.value)}
-            >
-              <option value="all">All mail</option>
-              <option value="received">Received</option>
-              <option value="sent">Sent</option>
-            </select>
-            <select aria-label="Filter by status" value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="all">All statuses</option>
-              {['unseen', 'seen', 'open', 'waiting', 'completed', 'resolved', 'uncertain'].map((value) => (
-                <option key={value} value={value}>
-                  {value[0].toUpperCase() + value.slice(1)}
-                </option>
-              ))}
-            </select>
-            <select aria-label="Sort mail" value={sort} onChange={(e) => setSort(e.target.value)}>
-              <option value="newest">Newest first</option>
-              <option value="oldest">Oldest first</option>
-              <option value="sender-asc">Sender A–Z</option>
-              <option value="sender-desc">Sender Z–A</option>
-              <option value="category">Category</option>
-            </select>
-            <select
-              aria-label="Group mail"
-              value={groupBy}
-              onChange={(e) => {
-                setGroupBy(e.target.value);
-                setCollapsed([]);
-              }}
-            >
-              <option value="none">No grouping</option>
-              <option value="category">Group by category</option>
-              <option value="date">Group by date</option>
-            </select>
-            {hasFilters && (
-              <Button variant="ghost" onClick={clearFilters}>
-                Clear filters
-              </Button>
-            )}
-          </div>
-        </details>
-        {selectedId && (
-          <Button variant="ghost" onClick={() => navigate('mail')}>
-            Show all mail
-          </Button>
-        )}
-        {activeMerges.length > 0 && (
-          <Button onClick={() => setMergesOpen(true)}>
-            <Link2 size={15} />
-            Merge history
-          </Button>
-        )}
-      </div>
+          </label>
+          <details className="mail-controls">
+            <summary>Filter, sort &amp; group{hasFilters ? ' •' : ''}</summary>
+            <div className="mail-control-options">
+              <details className="mail-category-filter">
+                <summary>
+                  Categories{selectedCategories.length > 0 ? ` (${selectedCategories.length})` : ''}
+                </summary>
+                <div className="mail-category-options">
+                  {[...categories, 'uncertain'].map((category) => (
+                    <label key={category}>
+                      <input
+                        type="checkbox"
+                        checked={selectedCategories.includes(category)}
+                        onChange={(event) =>
+                          setSelectedCategories(
+                            event.target.checked
+                              ? [...selectedCategories, category]
+                              : selectedCategories.filter((value) => value !== category),
+                          )
+                        }
+                      />
+                      {category === 'uncertain' ? 'Needs a category' : categoryLabels[category as Category]}
+                    </label>
+                  ))}
+                </div>
+              </details>
+              <select
+                aria-label="Filter by date"
+                value={dateFilter}
+                onChange={(e) => setDateFilter(e.target.value)}
+              >
+                <option value="all">Any date</option>
+                <option value="today">Today</option>
+                <option value="7">Last 7 days</option>
+                <option value="30">Last 30 days</option>
+                <option value="custom">Custom range</option>
+              </select>
+              {dateFilter === 'custom' && (
+                <>
+                  <label>
+                    From{' '}
+                    <input
+                      aria-label="From date"
+                      type="date"
+                      value={dateFrom}
+                      onChange={(e) => setDateFrom(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    To{' '}
+                    <input
+                      aria-label="To date"
+                      type="date"
+                      value={dateTo}
+                      onChange={(e) => setDateTo(e.target.value)}
+                    />
+                  </label>
+                </>
+              )}
+              <select
+                aria-label="Filter by attachment"
+                value={attachment}
+                onChange={(e) => setAttachment(e.target.value)}
+              >
+                <option value="all">Any attachment</option>
+                <option value="yes">Has attachments</option>
+                <option value="no">No attachments</option>
+              </select>
+              <input
+                aria-label="Filter by sender"
+                placeholder="Sender name or email"
+                value={sender}
+                onChange={(e) => setSender(e.target.value)}
+              />
+              <select
+                aria-label="Filter by direction"
+                value={direction}
+                onChange={(e) => setDirection(e.target.value)}
+              >
+                <option value="all">All mail</option>
+                <option value="received">Received</option>
+                <option value="sent">Sent</option>
+              </select>
+              <select
+                aria-label="Filter by status"
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+              >
+                <option value="all">All statuses</option>
+                {['unseen', 'seen', 'open', 'waiting', 'completed', 'resolved', 'uncertain'].map((value) => (
+                  <option key={value} value={value}>
+                    {value[0].toUpperCase() + value.slice(1)}
+                  </option>
+                ))}
+              </select>
+              <select aria-label="Sort mail" value={sort} onChange={(e) => setSort(e.target.value)}>
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="sender-asc">Sender A–Z</option>
+                <option value="sender-desc">Sender Z–A</option>
+                <option value="category">Category</option>
+              </select>
+              <select
+                aria-label="Group mail"
+                value={groupBy}
+                onChange={(e) => {
+                  setGroupBy(e.target.value);
+                  setCollapsed([]);
+                }}
+              >
+                <option value="none">No grouping</option>
+                <option value="category">Group by category</option>
+                <option value="date">Group by date</option>
+              </select>
+              {hasFilters && (
+                <Button variant="ghost" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              )}
+            </div>
+          </details>
+          {selectedId && (
+            <Button variant="ghost" onClick={() => navigate('mail')}>
+              Show all mail
+            </Button>
+          )}
+          {activeMerges.length > 0 && (
+            <Button onClick={() => setMergesOpen(true)}>
+              <Link2 size={15} />
+              Merge history
+            </Button>
+          )}
+        </div>
 
-      <div className="panel mail-list">
-        {messages.length ? (
-          <table>
-            <thead>
-              <tr>
-                <th>From</th>
-                <th>Message</th>
-                <th>Category</th>
-                <th>Received</th>
-              </tr>
-            </thead>
-            <tbody>
-              {groups.map((group) => (
-                <Fragment key={group.key}>
-                  {groupBy !== 'none' && (
-                    <tr className="mail-group">
-                      <td colSpan={4}>
-                        <button
-                          type="button"
-                          aria-expanded={!collapsed.includes(group.key)}
-                          onClick={() =>
-                            setCollapsed(
-                              collapsed.includes(group.key)
-                                ? collapsed.filter((key) => key !== group.key)
-                                : [...collapsed, group.key],
-                            )
-                          }
-                        >
-                          {collapsed.includes(group.key) ? (
-                            <ChevronRight size={15} />
-                          ) : (
-                            <ChevronDown size={15} />
-                          )}
-                          {group.label} <span>({group.messages.length})</span>
-                        </button>
-                      </td>
-                    </tr>
-                  )}
-                  {!collapsed.includes(group.key) &&
-                    group.messages.map((message) => {
-                      const item = cases.get(mapping.get(message.threadId) || '');
-                      if (!item) return null;
-                      return (
-                        <tr key={message.id}>
-                          <td>
-                            <button type="button" className="mail-from" onClick={() => setOriginal(item)}>
-                              <SenderAvatar name={message.from} email={message.fromEmail} />
-                              <span>{message.outgoing ? 'You' : message.from}</span>
-                            </button>
-                          </td>
-                          <td>
-                            <button type="button" className="mail-preview" onClick={() => setOriginal(item)}>
-                              <strong>
-                                {message.subject}{' '}
-                                {message.attachments.length > 0 && (
-                                  <Paperclip size={13} aria-label="Has attachments" />
+        <div className="mail-list">
+          {messages.length ? (
+            <table>
+              <thead>
+                <tr>
+                  <th>From</th>
+                  <th>Message</th>
+                  <th>Category</th>
+                  <th>Received</th>
+                </tr>
+              </thead>
+              <tbody>
+                {groups.map((group) => (
+                  <Fragment key={group.key}>
+                    {groupBy !== 'none' && (
+                      <tr className="mail-group">
+                        <td colSpan={4}>
+                          <button
+                            type="button"
+                            aria-expanded={!collapsed.includes(group.key)}
+                            onClick={() =>
+                              setCollapsed(
+                                collapsed.includes(group.key)
+                                  ? collapsed.filter((key) => key !== group.key)
+                                  : [...collapsed, group.key],
+                              )
+                            }
+                          >
+                            {collapsed.includes(group.key) ? (
+                              <ChevronRight size={15} />
+                            ) : (
+                              <ChevronDown size={15} />
+                            )}
+                            {group.label} <span>({group.messages.length})</span>
+                          </button>
+                        </td>
+                      </tr>
+                    )}
+                    {!collapsed.includes(group.key) &&
+                      group.messages.map((message) => {
+                        const item = cases.get(mapping.get(message.threadId) || '');
+                        if (!item) return null;
+                        return (
+                          <tr key={message.id}>
+                            <td>
+                              <button type="button" className="mail-from" onClick={() => setOriginal(item)}>
+                                <SenderAvatar name={message.from} email={message.fromEmail} />
+                                <span>{message.outgoing ? 'You' : message.from}</span>
+                              </button>
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                className="mail-preview"
+                                onClick={() => setOriginal(item)}
+                              >
+                                <strong>
+                                  {message.subject}{' '}
+                                  {message.attachments.length > 0 && (
+                                    <Paperclip size={13} aria-label="Has attachments" />
+                                  )}
+                                </strong>
+                                <span>{message.snippet}</span>
+                              </button>
+                            </td>
+                            <td>
+                              <select
+                                aria-label={`Category for ${message.subject}`}
+                                className={`category-select category-${item.category} ${item.status === 'uncertain' ? 'uncertain' : ''}`}
+                                value={item.status === 'uncertain' ? 'uncertain' : item.category}
+                                onChange={(e) =>
+                                  void patch(
+                                    item,
+                                    { category: e.target.value as Category },
+                                    `Moved to ${categoryLabels[e.target.value as Category]}`,
+                                  ).catch(ignoreError)
+                                }
+                              >
+                                {item.status === 'uncertain' && (
+                                  <option value="uncertain" disabled>
+                                    Uncertain
+                                  </option>
                                 )}
-                              </strong>
-                              <span>{message.snippet}</span>
-                            </button>
-                          </td>
-                          <td>
-                            <select
-                              aria-label={`Category for ${message.subject}`}
-                              className={`category-select category-${item.category} ${item.status === 'uncertain' ? 'uncertain' : ''}`}
-                              value={item.status === 'uncertain' ? 'uncertain' : item.category}
-                              onChange={(e) =>
-                                void patch(
-                                  item,
-                                  { category: e.target.value as Category },
-                                  `Moved to ${categoryLabels[e.target.value as Category]}`,
-                                ).catch(ignoreError)
-                              }
-                            >
-                              {item.status === 'uncertain' && (
-                                <option value="uncertain" disabled>
-                                  Uncertain
-                                </option>
-                              )}
-                              {categories.map((c) => (
-                                <option key={c} value={c}>
-                                  {categoryLabels[c]}
-                                </option>
-                              ))}
-                            </select>
-                          </td>
-                          <td title={fullTime(message.receivedAt)}>{relative(message.receivedAt)}</td>
-                        </tr>
-                      );
-                    })}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <Empty title="No matching mail" />
-        )}
+                                {categories.map((c) => (
+                                  <option key={c} value={c}>
+                                    {categoryLabels[c]}
+                                  </option>
+                                ))}
+                              </select>
+                            </td>
+                            <td title={fullTime(message.receivedAt)}>{relative(message.receivedAt)}</td>
+                          </tr>
+                        );
+                      })}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <Empty title="No matching mail" />
+          )}
+        </div>
       </div>
       {original && <OriginalEmails item={original} onClose={() => setOriginal(null)} />}
       {mergesOpen && (

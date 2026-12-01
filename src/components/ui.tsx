@@ -25,7 +25,7 @@ const buttonStyles = cva(
   {
     variants: {
       variant: {
-        primary: 'bg-ink text-paper [&:hover:not(:disabled)]:bg-ink-hover',
+        primary: 'bg-accent text-paper [&:hover:not(:disabled)]:bg-accent-hover',
         secondary: 'bg-soft text-ink [&:hover:not(:disabled)]:bg-line',
         ghost: 'bg-transparent text-ink [&:hover:not(:disabled)]:bg-soft',
         link: [textLinkStyles, '[&:hover:not(:disabled)]:bg-soft'],
@@ -297,7 +297,7 @@ export function CheckBox({
     <label
       className={cn(
         'checkbox grid size-[18px] shrink-0 place-items-center rounded-[4px] border p-0 [&:hover]:border-ink',
-        checked ? 'border-ink bg-ink text-paper' : 'border-slate text-ink',
+        checked ? 'border-accent bg-accent text-paper' : 'border-control-line text-ink',
         className,
       )}
     >
@@ -399,26 +399,11 @@ export function ViewTools({ sort, onSort, filters, onFilter, items = [], allowSn
   );
 }
 
-export function ViewHeader({
-  title,
-  count,
-  children,
-  ...tools
-}: ViewToolsProps & {
-  title: string;
-  count?: string;
-  children?: ReactNode;
-}) {
+export function ViewHeader({ title, count }: { title: string; count?: string }) {
   return (
-    <header className={clsx('view-header painted', count && 'with-count')}>
-      <div className="header-top">
-        <div>
-          <h1>{title}</h1>
-          {count && <p className="header-count">{count}</p>}
-        </div>
-        <ViewTools {...tools} />
-      </div>
-      {children}
+    <header className="view-header painted">
+      <h1>{title}</h1>
+      {count && <p className="text-right text-control">{count}</p>}
     </header>
   );
 }
