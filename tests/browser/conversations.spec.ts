@@ -304,6 +304,46 @@ test('keeps verified Outlook, Gmail, and Apple Mail quotes in the full-mail view
   await expect(messages.last().getByText(first, { exact: false })).toBeVisible();
 });
 
+test('omits a Gmail quote when its formatted content matches the original', async ({ page }) => {
+  const invitation = 'Your interview starts at 14:00 on Thursday.';
+  const header = 'On Tue, 17 Nov 2026 at 10:00, Sarah &lt;sarah@example.com&gt; wrote:';
+  const link = 'https://example.com/interview';
+  const original = `<div style="FONT-SIZE:14px"><p>${invitation}</p><table><tr><td><a href="${link}">Video call</a></td></tr></table><div data-smartmail="gmail_signature">Sarah</div></div>`;
+  const copy = original
+    .replace('FONT-SIZE:14px', 'font-size: 14px;')
+    .replace(' data-smartmail="gmail_signature"', '');
+  const originalText = `${invitation}\n\nVideo call <${link}>\n\nSarah`;
+  const quoteText = `On Tue, 17 Nov 2026 at 10:00, Sarah <sarah@example.com> wrote:\n${originalText
+    .split('\n')
+    .map((line) => `> ${line}`)
+    .join('\n')}`;
+  const reply = (intro: string, quote: string) => ({
+    body: `${intro}\n\n${quoteText}`,
+    html: `<p>${intro}</p><div class="gmail_quote gmail_quote_container"><div>${header}</div><blockquote class="gmail_quote">${quote}\n</blockquote></div>`,
+  });
+  const updatedLink = 'https://example.com/updated-interview';
+  await useConversation(page, [
+    { body: originalText, html: original },
+    reply('Please confirm you can attend.', copy),
+    reply('Use the updated details below.', copy.replace(link, updatedLink)),
+  ]);
+  await page.goto('/#conversations/sarah');
+
+  const messages = page.locator('.thread-message');
+  const reminder = messages.nth(1);
+  await reminder.scrollIntoViewIfNeeded();
+  await expect(reminder.frameLocator('iframe').locator('body')).toHaveText('Please confirm you can attend.');
+  const dialog = await showFullMail(page, reminder);
+  await expect(dialog.frameLocator('iframe').getByRole('link', { name: 'Video call' })).toHaveAttribute(
+    'href',
+    link,
+  );
+  await dialog.getByRole('button', { name: 'Close dialog' }).click();
+  await expect(
+    messages.last().frameLocator('iframe').getByRole('link', { name: 'Video call' }),
+  ).toHaveAttribute('href', updatedLink);
+});
+
 test('omits marked and repeated signatures from conversation bubbles and restores them in full mail', async ({
   page,
 }) => {

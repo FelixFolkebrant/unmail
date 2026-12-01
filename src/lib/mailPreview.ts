@@ -29,24 +29,28 @@ function normalizeQuote(text: string) {
 }
 
 function indexMessageCopies(messages: readonly Mail[]) {
-  const threads = new Map<string, Map<string, number>>();
+  const threads = new Map<string, Map<string, Mail>>();
   for (const message of messages) {
     const thread = `${message.accountId}/${message.threadId}`;
-    const copies = threads.get(thread) ?? new Map<string, number>();
+    const copies = threads.get(thread) ?? new Map<string, Mail>();
     const text = normalizeQuote(message.body);
-    copies.set(text, Math.min(copies.get(text) ?? Infinity, Date.parse(message.receivedAt)));
+    const previous = copies.get(text);
+    if (!previous || Date.parse(message.receivedAt) < Date.parse(previous.receivedAt))
+      copies.set(text, message);
     threads.set(thread, copies);
   }
   return (message: Mail, quote: string) => {
     const text = normalizeQuote(quote);
     const firstCopy = threads.get(`${message.accountId}/${message.threadId}`)?.get(text);
-    return text.length >= 20 && firstCopy !== undefined && firstCopy < Date.parse(message.receivedAt);
+    if (text.length >= 20 && firstCopy && Date.parse(firstCopy.receivedAt) < Date.parse(message.receivedAt))
+      return firstCopy;
   };
 }
 
-type IsEarlierCopy = (quote: string) => boolean;
+type FindEarlierCopy = (quote: string) => Mail | undefined;
 export type MailPreview = {
-  isEarlierCopy: IsEarlierCopy;
+  findEarlierCopy: FindEarlierCopy;
+  quotedHtmlId?: string;
   isRepeatedSignature: (footer: string) => boolean;
 };
 
@@ -76,7 +80,7 @@ function withoutAttribution(text: string) {
   return text;
 }
 
-function prefixedQuoteStart(text: string, isEarlierCopy: IsEarlierCopy) {
+function prefixedQuote(text: string, findEarlierCopy: FindEarlierCopy) {
   const lines = Array.from(text.matchAll(/[^\r\n]*(?:\r\n|\r|\n|$)/g), ({ 0: line, index }) => ({
     text: line.trimEnd(),
     start: index,
@@ -97,19 +101,21 @@ function prefixedQuoteStart(text: string, isEarlierCopy: IsEarlierCopy) {
 
   const boundary = header ?? start;
   if (!text.slice(0, boundary).trim() || (header === null && withoutHeader === quote)) return null;
-  return isEarlierCopy(quote) || isEarlierCopy(withoutHeader) ? boundary : null;
+  const original = findEarlierCopy(quote) ?? findEarlierCopy(withoutHeader);
+  return original ? { start: boundary, original } : null;
 }
 
-function textQuoteStart(text: string, isEarlierCopy: IsEarlierCopy) {
+function textQuote(text: string, findEarlierCopy: FindEarlierCopy) {
   if (forwardedMessage.test(text)) return null;
-  const prefixed = prefixedQuoteStart(text, isEarlierCopy);
-  if (prefixed !== null) return prefixed;
+  const prefixed = prefixedQuote(text, findEarlierCopy);
+  if (prefixed) return prefixed;
   for (const header of text.matchAll(outlookHeader)) {
     const prefix = text.slice(0, header.index);
     const separator = prefix.match(/(?:^|\n)[\t ]*(?:_{5,}|-{5,})\s*$/);
     const start = separator?.index ?? header.index;
-    if (text.slice(0, start).trim() && isEarlierCopy(text.slice(header.index + header[0].length)))
-      return start;
+    if (!text.slice(0, start).trim()) continue;
+    const original = findEarlierCopy(text.slice(header.index + header[0].length));
+    if (original) return { start, original };
   }
   return null;
 }
@@ -160,19 +166,23 @@ export function indexMailPreviews(messages: readonly Mail[]) {
     copies.set(normalized, (copies.get(normalized) ?? 0) + 1);
     signatures.set(key, copies);
   }
-  return (message: Mail): MailPreview | undefined =>
-    forwardedSubject.test(message.subject)
-      ? undefined
-      : {
-          isEarlierCopy: (quote) => matchesEarlier(message, quote),
-          isRepeatedSignature: (footer) =>
-            (signatures.get(senderKey(message))?.get(normalizeQuote(footer)) ?? 0) >= 2,
-        };
+  return (message: Mail): MailPreview | undefined => {
+    if (forwardedSubject.test(message.subject)) return undefined;
+    const findEarlierCopy: FindEarlierCopy = (quote) => matchesEarlier(message, quote);
+    const quoted =
+      message.bodyFormat === 'text' ? undefined : textQuote(message.body, findEarlierCopy)?.original;
+    return {
+      findEarlierCopy,
+      quotedHtmlId: quoted?.bodyFormat === 'text' ? undefined : quoted?.id,
+      isRepeatedSignature: (footer) =>
+        (signatures.get(senderKey(message))?.get(normalizeQuote(footer)) ?? 0) >= 2,
+    };
+  };
 }
 
-function withoutQuotedHistory(text: string, isEarlierCopy: IsEarlierCopy) {
-  const start = textQuoteStart(text, isEarlierCopy);
-  return start === null ? text : text.slice(0, start).trimEnd();
+function withoutQuotedHistory(text: string, findEarlierCopy: FindEarlierCopy) {
+  const quote = textQuote(text, findEarlierCopy);
+  return quote ? text.slice(0, quote.start).trimEnd() : text;
 }
 
 function signatureStart(text: string, preview: MailPreview) {
@@ -183,7 +193,7 @@ function signatureStart(text: string, preview: MailPreview) {
 }
 
 export function previewText(text: string, preview: MailPreview) {
-  const reply = withoutQuotedHistory(text, preview.isEarlierCopy);
+  const reply = withoutQuotedHistory(text, preview.findEarlierCopy);
   const start = signatureStart(reply, preview);
   return start === null ? reply : reply.slice(0, start).trimEnd();
 }
@@ -238,7 +248,24 @@ function hasUnverifiedMarkup(fragment: DocumentFragment) {
   });
 }
 
-function foldHtmlQuote(body: HTMLElement, isEarlierCopy: IsEarlierCopy) {
+function comparableHtml(root: Element) {
+  const range = root.ownerDocument.createRange();
+  range.selectNodeContents(root);
+  const content = range.cloneContents();
+  for (const node of content.childNodes) {
+    if (node instanceof Text && !node.data.trim()) node.remove();
+  }
+  // Gmail reserializes inline CSS and can remove its signature marker when quoting.
+  for (const element of content.querySelectorAll<HTMLElement>('[style]')) {
+    element.setAttribute('style', element.style.cssText);
+  }
+  for (const signature of content.querySelectorAll('[data-smartmail="gmail_signature"]')) {
+    signature.removeAttribute('data-smartmail');
+  }
+  return content;
+}
+
+function foldHtmlQuote(body: HTMLElement, findEarlierCopy: FindEarlierCopy, original?: HTMLElement | null) {
   const { text, segments, quotes } = readMail(body);
   if (forwardedMessage.test(text)) return false;
   const range = body.ownerDocument.createRange();
@@ -262,18 +289,25 @@ function foldHtmlQuote(body: HTMLElement, isEarlierCopy: IsEarlierCopy) {
     const header = attributionStart(prefix);
     if (!text.slice(0, header ?? start).trim() || text.slice(end).trim()) continue;
     const quote = text.slice(start, end);
-    if (!isEarlierCopy(quote) && !isEarlierCopy(withoutAttribution(quote))) continue;
     range.setStartBefore(node);
     if (header !== null) startAtText(header);
-    if (fold()) return true;
+    if ((findEarlierCopy(quote) || findEarlierCopy(withoutAttribution(quote))) && fold()) return true;
+    if (!original || header === null || !node.matches('blockquote.gmail_quote')) continue;
+    if (!comparableHtml(node).isEqualNode(comparableHtml(original))) continue;
+    const attribution = range.cloneRange();
+    attribution.setEndBefore(node);
+    if (hasUnverifiedMarkup(attribution.cloneContents())) continue;
+    range.setEndAfter(node);
+    range.deleteContents();
+    return true;
   }
 
-  const start = textQuoteStart(text, isEarlierCopy);
-  return start !== null && startAtText(start) && fold();
+  const quote = textQuote(text, findEarlierCopy);
+  return quote !== null && startAtText(quote.start) && fold();
 }
 
-export function trimHtmlPreview(body: HTMLElement, preview: MailPreview) {
-  foldHtmlQuote(body, preview.isEarlierCopy);
+export function trimHtmlPreview(body: HTMLElement, preview: MailPreview, original?: HTMLElement | null) {
+  foldHtmlQuote(body, preview.findEarlierCopy, original);
   const signature = body.querySelector(clientSignature);
   if (
     signature &&
