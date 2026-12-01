@@ -160,7 +160,7 @@ export function ConversationThread({
         <header className="thread-header">
           <IconButton
             label="Back to conversations"
-            className="thread-back"
+            className="hidden mobile:inline-flex mobile:w-[27px]"
             onClick={() => navigate('conversations')}
           >
             <ArrowLeft size={19} />
@@ -217,9 +217,11 @@ export function ConversationThread({
             </div>
             <div className="reply-area">
               <div className="reply-composer">
-                <div className="reply-heading row-between">
+                <div className="reply-heading flex items-center justify-between gap-row">
                   <span>Reply to {item.who.split(' ')[0]}</span>
-                  <span className="muted">{draft !== savedDraft ? 'Unsaved draft' : 'Draft · Not sent'}</span>
+                  <span className="text-caption font-normal text-muted">
+                    {draft !== savedDraft ? 'Unsaved draft' : 'Draft · Not sent'}
+                  </span>
                 </div>
                 <textarea
                   className={`draft-input ${textSize}`}
@@ -232,7 +234,11 @@ export function ConversationThread({
                 />
                 <div className="composer-toolbar">
                   <div className="composer-tools">
-                    <IconButton label="Attach document to case" onClick={() => fileInput.current?.click()}>
+                    <IconButton
+                      label="Attach document to case"
+                      className="w-[25px]"
+                      onClick={() => fileInput.current?.click()}
+                    >
                       <Paperclip size={19} />
                     </IconButton>
                     <Popover

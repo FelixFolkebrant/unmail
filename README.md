@@ -93,6 +93,12 @@ Browser tests use Playwright's Chromium and an isolated mailbox under `test-resu
 
 For the built app, run `pnpm build`, set `APP_ORIGIN` and `GOOGLE_REDIRECT_URI` to `http://127.0.0.1:3001` and `http://127.0.0.1:3001/api/auth/google/callback`, register that redirect in Google, then `pnpm start`. Both API and built frontend are served on port 3001. The Vite development proxy uses port 3001 for the API and port 5173 for the frontend.
 
+### Styling
+
+Shared colors, fonts, and sizing tokens live in [the Tailwind theme](src/styles/theme.css). Keep routine layout and states in the owning React component. Use the existing breakpoint variants in [the CSS entry point](src/styles.css) and keep more involved media queries in the same stylesheet as their feature.
+
+Use `clsx` for conditional classes and CVA for named variants on shared controls. `Button` and `ButtonLink` share the same variants. Components that accept utility overrides pass the caller's `className` last to [`cn`](src/lib/classes.ts). Register custom token names there when they change how `tailwind-merge` groups utilities.
+
 ## Code map
 
 ```text

@@ -48,7 +48,7 @@ export function Conversations() {
     >
       <section className="conversation-list">
         <header className="painted">
-          <div className="row-between">
+          <div className="flex items-center justify-between gap-row">
             <h1>Conversations</h1>
             <Popover
               trigger={(toggle, open) => (
@@ -112,8 +112,12 @@ export function Conversations() {
               >
                 <ConversationAvatars participants={participants} />
                 <div className="conversation-row-copy">
-                  <div className="row-between">
-                    {contactName ? <strong>{contactName}</strong> : <h3>{item.title}</h3>}
+                  <div className="conversation-row-heading flex items-baseline justify-between gap-row">
+                    {contactName ? (
+                      <strong className="min-w-0 truncate">{contactName}</strong>
+                    ) : (
+                      <h3>{item.title}</h3>
+                    )}
                     <time>{relative(item.updatedAt)}</time>
                   </div>
                   {contactName && <h3>{item.title}</h3>}

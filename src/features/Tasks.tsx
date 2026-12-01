@@ -1,3 +1,4 @@
+import { clsx } from 'clsx';
 import { ArrowUpRight, Check, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import type { Case } from '../../shared/types';
@@ -6,6 +7,7 @@ import { CaseMenu, OriginalButton, SnoozeDialog } from '../components/CaseAction
 import { MailBody } from '../components/MailBody';
 import {
   Button,
+  ButtonLink,
   CheckBox,
   Empty,
   emptyFilters,
@@ -27,13 +29,21 @@ import {
 import { useCaseTab } from '../lib/navigation';
 import { ignoreError, useStore } from '../lib/store';
 
+const taskActionClassName = 'flex-1 compact:p-[9px] compact:text-[12px]';
+
 function TaskRow({ item, selected, onSelect }: { item: Case; selected: boolean; onSelect: () => void }) {
   const { patch } = useStore();
   const complete = isClosed(item);
   return (
-    <div className={`task-row ${selected ? 'selected' : ''} ${complete ? 'completed' : ''}`}>
+    <div
+      className={clsx(
+        'group/task relative flex gap-[14px] rounded-control pr-[20px] pl-row compact:gap-[9px] compact:pr-[10px] compact:pl-[9px]',
+        selected ? 'bg-selected' : '[&:hover]:bg-soft',
+      )}
+    >
       <CheckBox
         checked={complete}
+        className={clsx('mt-[18px] wide:mt-[22px]', selected && 'border-ink')}
         label={complete ? `Reopen ${item.title}` : `Complete ${item.title}`}
         onChange={() =>
           void patch(
@@ -43,21 +53,35 @@ function TaskRow({ item, selected, onSelect }: { item: Case; selected: boolean; 
           ).catch(ignoreError)
         }
       />
-      <button type="button" className="task-row-main" aria-pressed={selected} onClick={onSelect}>
-        <h3>{item.title}</h3>
-        <p>
+      <button
+        type="button"
+        className="min-h-[94px] w-full min-w-0 border-b border-line px-0 pt-[11px] pb-[15px] text-left group-last/task:border-transparent aria-pressed:border-transparent wide:min-h-[101px] wide:pt-[15px] mobile:min-h-[100px] mobile:py-[14px]"
+        aria-pressed={selected}
+        onClick={onSelect}
+      >
+        <h3
+          className={clsx(
+            'text-[15px] leading-[1.6] font-medium compact:text-[13px] mobile:text-[14px]',
+            complete && 'text-muted',
+          )}
+        >
+          {item.title}
+        </h3>
+        <p className="mt-px text-control leading-[1.6] text-muted compact:text-[12px]">
           {item.who}
           {item.context && ` · ${item.context}`}
         </p>
-        <div className="row-between task-meta">
-          <span className={!complete && needsAttention(item) ? 'attention-text' : ''}>
+        <div className="mt-[9px] flex items-center justify-between gap-row text-[12px] text-muted compact:flex-wrap compact:gap-[4px] mobile:flex-nowrap">
+          <span className={clsx(!complete && needsAttention(item) && 'text-warning')}>
             {isSnoozed(item)
               ? `Snoozed until ${shortDate(item.snoozedUntil || '')}`
               : overdue(item.dueAt) && !complete
                 ? `Overdue · ${shortDate(item.dueAt || '')}`
                 : due(item.dueAt)}
           </span>
-          <small>Last mail {relative(item.updatedAt)}</small>
+          <small className="pr-[64px] narrow:pr-0 compact:text-[10px]">
+            Last mail {relative(item.updatedAt)}
+          </small>
         </div>
       </button>
     </div>
@@ -71,13 +95,13 @@ function TaskDetail({ item }: { item: Case }) {
   const complete = isClosed(item);
   return (
     <aside className="panel detail-panel task-detail">
-      <div className="detail-eyebrow row-between">
+      <div className="detail-eyebrow flex items-center justify-between gap-row">
         <span>Task / {item.kind}</span>
         <CaseMenu item={item} />
       </div>
       <h2>{item.title}</h2>
       {!complete && item.dueAt && (
-        <div className={`status-banner ${needsAttention(item) ? 'attention' : ''}`}>
+        <div className={clsx('status-banner', { attention: needsAttention(item) })}>
           <span>{overdue(item.dueAt) ? '!' : '◷'}</span>
           {overdue(item.dueAt) ? `Overdue since ${shortDate(item.dueAt)}` : `Due ${due(item.dueAt)}`}
         </div>
@@ -96,9 +120,9 @@ function TaskDetail({ item }: { item: Case }) {
         </p>
       </section>
       <section className="latest-email">
-        <div className="row-between">
-          <strong>Latest email</strong>
-          <span>{fullTime(item.updatedAt)}</span>
+        <div className="flex items-center justify-between gap-row text-[12px] compact:flex-wrap">
+          <strong className="font-semibold">Latest email</strong>
+          <span className="text-caption text-muted">{fullTime(item.updatedAt)}</span>
         </div>
         {latest ? (
           <MailBody message={latest} plain={(body) => <p>“{body || item.summary}”</p>} />
@@ -108,15 +132,16 @@ function TaskDetail({ item }: { item: Case }) {
       </section>
       <div className="detail-buttons">
         {item.action?.url ? (
-          <a className="button primary" href={item.action.url} target="_blank" rel="noreferrer">
+          <ButtonLink variant="primary" href={item.action.url} target="_blank" rel="noreferrer">
             {item.action.label}
             <ArrowUpRight size={15} />
-          </a>
+          </ButtonLink>
         ) : (
           <OriginalButton item={item} label="Open original email" primary />
         )}
-        <div className="button-pair">
+        <div className="flex gap-row compact:flex-wrap compact:gap-[8px]">
           <Button
+            className={taskActionClassName}
             onClick={() =>
               void patch(
                 item,
@@ -130,12 +155,13 @@ function TaskDetail({ item }: { item: Case }) {
           </Button>
           {isSnoozed(item) ? (
             <Button
+              className={taskActionClassName}
               onClick={() => void patch(item, { snoozedUntil: null }, 'Task unsnoozed').catch(ignoreError)}
             >
               Unsnooze
             </Button>
           ) : (
-            <Button disabled={complete} onClick={() => setSnooze(true)}>
+            <Button className={taskActionClassName} disabled={complete} onClick={() => setSnooze(true)}>
               Snooze
             </Button>
           )}
@@ -170,7 +196,11 @@ export function Tasks() {
   const group = (label: string, list: Case[]) =>
     list.length > 0 && (
       <section className="task-group">
-        <div className={`group-heading row-between ${label === 'Needs attention' ? 'attention-text' : ''}`}>
+        <div
+          className={clsx('group-heading flex items-center justify-between gap-row', {
+            'text-warning': label === 'Needs attention',
+          })}
+        >
           <h4>{label}</h4>
           <span>
             {list.length} {list.length === 1 ? 'task' : 'tasks'}
@@ -200,7 +230,7 @@ export function Tasks() {
       </ViewHeader>
       <div className="split-layout">
         <div className="panel list-panel tasks-list">
-          <div className="group-heading row-between list-tools">
+          <div className="group-heading list-tools flex items-center justify-between gap-row">
             <ViewTools
               sort={sort}
               onSort={setSort}

@@ -69,10 +69,12 @@ export function Settings() {
           <Empty title="Select a Gmail account to sync or import messages." />
         ) : (
           <>
-            <div className="row-between settings-mailbox-header">
+            <div className="settings-mailbox-header flex items-center justify-between gap-row">
               <div>
                 <h2>{account.email}</h2>
-                {account.lastSync && <p className="small muted">Last synced {fullTime(account.lastSync)}</p>}
+                {account.lastSync && (
+                  <p className="mt-[5px] text-caption text-muted">Last synced {fullTime(account.lastSync)}</p>
+                )}
               </div>
               <Button
                 busy={busy === 'sync'}

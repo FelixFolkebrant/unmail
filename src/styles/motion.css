@@ -133,6 +133,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto;
+  }
+
   .tab-indicator[data-animate],
   .context-section > summary svg,
   .thread-message-details > summary svg,

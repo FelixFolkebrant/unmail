@@ -1,3 +1,13 @@
+@theme {
+  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Scheherazade New", Georgia, serif;
+  --text-caption: 11px;
+  --text-control: 13px;
+  --leading-control: 18px;
+  --radius-control: 6px;
+  --spacing-row: 12px;
+}
+
 @theme static {
   --color-*: initial;
   --color-paper: #fff;

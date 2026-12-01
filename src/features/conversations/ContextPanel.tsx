@@ -10,7 +10,7 @@ import type { Participant } from './participants';
 function ContextSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <details className="context-section" open>
-      <summary className="row-between">
+      <summary className="flex items-center justify-between gap-row">
         {title}
         <ChevronDown size={16} aria-hidden="true" />
       </summary>
@@ -130,7 +130,7 @@ export function ContextPanel({
         )}
         {participant && (
           <section className="participant-context" aria-label={`${participant.name}’s context`}>
-            {participant.email && <p className="muted participant-email">{participant.email}</p>}
+            {participant.email && <p className="text-muted participant-email">{participant.email}</p>}
             <ContextSection key={participant.id} title="Messages in this conversation">
               {participant.messages.length ? (
                 [...participant.messages].reverse().map((message) => (
@@ -145,7 +145,7 @@ export function ContextPanel({
                   </button>
                 ))
               ) : (
-                <p className="muted context-empty">No messages from this participant yet</p>
+                <p className="text-muted context-empty">No messages from this participant yet</p>
               )}
             </ContextSection>
           </section>
@@ -195,7 +195,7 @@ export function ContextPanel({
                     onChange={(e) => setNote(e.target.value)}
                     rows={2}
                   />
-                  <div className="row-between">
+                  <div className="flex items-center justify-between gap-row">
                     <Button variant="ghost" onClick={() => setAdding(false)}>
                       Cancel
                     </Button>
@@ -205,7 +205,7 @@ export function ContextPanel({
                   </div>
                 </form>
               ) : (
-                <Button variant="ghost" className="text-link" onClick={() => setAdding(true)}>
+                <Button variant="link" onClick={() => setAdding(true)}>
                   <Plus size={13} />
                   Add
                 </Button>
@@ -242,7 +242,7 @@ export function ContextPanel({
                 </IconButton>
               </div>
             ))}
-            <Button variant="ghost" className="text-link" onClick={() => uploadRef.current?.click()}>
+            <Button variant="link" onClick={() => uploadRef.current?.click()}>
               <Plus size={13} />
               Upload document
             </Button>

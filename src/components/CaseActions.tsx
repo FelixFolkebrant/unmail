@@ -15,7 +15,7 @@ import { ignoreError, useStore } from '../lib/store';
 import { ClassificationPreviewDialog } from './ClassificationPreviewDialog';
 import { MailBody } from './MailBody';
 import { SenderAvatar } from './SenderAvatar';
-import { Button, IconButton, Modal, Popover } from './ui';
+import { Button, ButtonLink, IconButton, Modal, Popover } from './ui';
 
 export function gmailThreadUrl(thread: string, email = '') {
   return `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(email)}#all/${thread}`;
@@ -67,14 +67,14 @@ function OriginalMail({ message, onTry }: { message: Mail; onTry?: () => void })
   const { data } = useStore();
   return (
     <article className="original-mail">
-      <div className="row-between">
+      <div className="flex items-center justify-between gap-row">
         <div className="original-sender">
           <SenderAvatar name={message.from} email={message.fromEmail} />
-          <strong>{message.from}</strong>
+          <strong className="text-[14px] font-semibold">{message.from}</strong>
         </div>
-        <span className="muted small">{fullTime(message.receivedAt)}</span>
+        <span className="text-caption text-muted">{fullTime(message.receivedAt)}</span>
       </div>
-      <p className="muted small">
+      <p className="mt-[8px] mb-[20px] text-caption text-muted wrap-anywhere">
         {message.fromEmail} → {message.to}
       </p>
       <h3>{message.subject}</h3>
@@ -97,15 +97,15 @@ function OriginalMail({ message, onTry }: { message: Mail; onTry?: () => void })
         </a>
       ))}
       {!data?.account.demo && (
-        <a
-          className="text-link"
+        <ButtonLink
+          variant="link"
           href={gmailThreadUrl(message.threadId, data?.account.email)}
           target="_blank"
           rel="noreferrer"
         >
           Open in Gmail
           <ArrowUpRight size={14} />
-        </a>
+        </ButtonLink>
       )}
     </article>
   );
@@ -125,21 +125,17 @@ export function OriginalButton({
   return (
     <>
       {!data?.account.demo && thread ? (
-        <a
-          className={primary ? 'button primary' : 'text-link'}
+        <ButtonLink
+          variant={primary ? 'primary' : 'link'}
           href={gmailThreadUrl(thread, data?.account.email)}
           target="_blank"
           rel="noreferrer"
         >
           {label}
           <ArrowUpRight size={15} />
-        </a>
+        </ButtonLink>
       ) : (
-        <Button
-          variant={primary ? 'primary' : 'ghost'}
-          className={!primary ? 'text-link' : ''}
-          onClick={() => setOpen(true)}
-        >
+        <Button variant={primary ? 'primary' : 'link'} onClick={() => setOpen(true)}>
           {label.replace(' in Gmail', '')}
           <ArrowUpRight size={15} />
         </Button>
@@ -234,7 +230,7 @@ export function MergeDialog({ item, onClose }: { item: Case; onClose: () => void
   };
   return (
     <Modal title="Merge cases" onClose={onClose}>
-      <p className="muted">Merge into “{item.title}”. You can undo this later.</p>
+      <p className="text-muted">Merge into “{item.title}”. You can undo this later.</p>
       <input
         aria-label="Search cases to merge"
         placeholder="Search cases…"

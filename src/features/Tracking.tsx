@@ -4,7 +4,16 @@ import type { Case } from '../../shared/types';
 import { isClosed } from '../../shared/types';
 import { CaseMenu, OriginalButton } from '../components/CaseActions';
 import { TrackingStatus, trackingPresentation } from '../components/TrackingStatus';
-import { Button, Empty, emptyFilters, filterItems, Tabs, ViewHeader, ViewTools } from '../components/ui';
+import {
+  Button,
+  ButtonLink,
+  Empty,
+  emptyFilters,
+  filterItems,
+  Tabs,
+  ViewHeader,
+  ViewTools,
+} from '../components/ui';
 import { due, fullTime, relative, type Sort, shortDate, sortCases } from '../lib/format';
 import { useCaseTab } from '../lib/navigation';
 import { ignoreError, useStore } from '../lib/store';
@@ -50,7 +59,7 @@ function TrackingDetail({ item }: { item: Case }) {
   const pickup = tracking?.stage === 'Ready for pickup';
   return (
     <aside className="panel detail-panel tracking-detail">
-      <div className="row-between detail-eyebrow">
+      <div className="detail-eyebrow flex items-center justify-between gap-row">
         <span>
           {item.kind} / {item.source}
         </span>
@@ -73,7 +82,7 @@ function TrackingDetail({ item }: { item: Case }) {
         <section className="detail-section pickup-location">
           <h4>Pickup location</h4>
           <h3>{tracking.location}</h3>
-          <p className="muted">{tracking.address}</p>
+          <p className="text-muted">{tracking.address}</p>
         </section>
       )}
       <section className="detail-section tracking-events">
@@ -81,7 +90,7 @@ function TrackingDetail({ item }: { item: Case }) {
         <Stages item={item} selectedStage={stage} onSelect={setStage} />
         <div className="event-card">
           <h3>{stage || item.kind}</h3>
-          <p className="small muted">
+          <p className="text-caption text-muted">
             {fullTime(item.updatedAt)}
             {tracking?.carrier && ` · ${tracking.carrier}`}
           </p>
@@ -91,10 +100,10 @@ function TrackingDetail({ item }: { item: Case }) {
       </section>
       <div className="detail-buttons">
         {item.action?.url ? (
-          <a href={item.action.url} target="_blank" rel="noreferrer" className="button primary">
+          <ButtonLink href={item.action.url} target="_blank" rel="noreferrer" variant="primary">
             {item.action.label}
             <ArrowUpRight size={15} />
-          </a>
+          </ButtonLink>
         ) : (
           <OriginalButton
             item={item}
@@ -153,10 +162,10 @@ export function TrackingView() {
       </ViewHeader>
       <div className="split-layout">
         <div className="panel list-panel tracking-list">
-          <div className="group-heading row-between list-tools">
+          <div className="group-heading list-tools flex items-center justify-between gap-row">
             <ViewTools sort={sort} onSort={setSort} filters={filters} onFilter={setFilters} items={all} />
           </div>
-          <div className="group-heading row-between">
+          <div className="group-heading flex items-center justify-between gap-row">
             <h4>Latest movement</h4>
             <span>Last update</span>
           </div>
@@ -176,7 +185,7 @@ export function TrackingView() {
                     <Icon size={21} aria-hidden="true" />
                   </span>
                   <div className="tracking-row-body">
-                    <div className="row-between">
+                    <div className="tracking-row-meta flex items-center justify-between gap-row">
                       <h3>{item.title}</h3>
                       <small>{relative(item.updatedAt)}</small>
                     </div>
@@ -184,7 +193,7 @@ export function TrackingView() {
                       {item.who}
                       {item.context && ` · ${item.context}`}
                     </p>
-                    <div className="row-between">
+                    <div className="tracking-row-meta flex items-center justify-between gap-row">
                       <TrackingStatus item={item} />
                       {item.tracking?.deadline && (
                         <small>

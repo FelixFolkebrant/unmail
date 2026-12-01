@@ -37,7 +37,7 @@ export function ClassificationPreviewDialog({
 
   return (
     <Modal title="Classification preview" onClose={onClose} className="classification-preview">
-      <p className="muted">
+      <p className="text-muted">
         Run the current prompts on {messageId ? 'this email' : 'the latest email in this case'} without
         changing your mailbox.
       </p>

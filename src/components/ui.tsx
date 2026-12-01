@@ -1,5 +1,8 @@
+import { cva, type VariantProps } from 'class-variance-authority';
+import { clsx } from 'clsx';
 import { Check, Inbox, LoaderCircle, X } from 'lucide-react';
 import {
+  type AnchorHTMLAttributes,
   type ButtonHTMLAttributes,
   type ReactNode,
   useEffect,
@@ -10,17 +13,38 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import type { Case } from '../../shared/types';
+import { cn } from '../lib/classes';
 import type { Sort } from '../lib/format';
 import { usePresence } from '../lib/usePresence';
 
+const textLinkStyles =
+  'button-link inline-flex min-h-[24px] items-center gap-[6px] bg-transparent p-0 text-[12px] font-medium text-ink [&:hover]:underline [&:hover]:underline-offset-[4px]';
+
+const buttonStyles = cva(
+  'button inline-flex min-h-[36px] items-center justify-start gap-[8px] rounded-control px-[13px] py-[9px] text-control leading-control font-medium whitespace-nowrap [transition:background_150ms] motion-reduce:[transition:none]',
+  {
+    variants: {
+      variant: {
+        primary: 'bg-ink text-paper [&:hover:not(:disabled)]:bg-ink-hover',
+        secondary: 'bg-soft text-ink [&:hover:not(:disabled)]:bg-line',
+        ghost: 'bg-transparent text-ink [&:hover:not(:disabled)]:bg-soft',
+        link: [textLinkStyles, '[&:hover:not(:disabled)]:bg-soft'],
+      },
+    },
+    defaultVariants: { variant: 'secondary' },
+  },
+);
+
+type ButtonVariant = NonNullable<VariantProps<typeof buttonStyles>['variant']>;
+
 export function Button({
-  variant = 'secondary',
-  className = '',
+  variant,
+  className,
   children,
   busy,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'primary' | 'secondary' | 'ghost';
+  variant?: ButtonVariant;
   busy?: boolean;
 }) {
   return (
@@ -28,30 +52,52 @@ export function Button({
       type="button"
       {...props}
       disabled={props.disabled || busy}
-      className={`button ${variant} ${className}`}
+      className={cn(buttonStyles({ variant }), className)}
     >
-      {busy && <LoaderCircle size={16} className="spin" />}
+      {busy && <LoaderCircle size={16} className="motion-safe:animate-spin" />}
       {children}
     </button>
   );
 }
+export function ButtonLink({
+  variant,
+  className,
+  ...props
+}: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; variant?: ButtonVariant }) {
+  return (
+    <a
+      {...props}
+      className={cn(variant === 'link' ? textLinkStyles : buttonStyles({ variant }), className)}
+    />
+  );
+}
+
 export function IconButton({
   label,
   children,
-  className = '',
+  className,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return (
-    <button type="button" {...props} className={`icon-button ${className}`} aria-label={label} title={label}>
+    <button
+      type="button"
+      {...props}
+      className={cn(
+        'icon-button inline-flex min-h-[32px] w-[32px] shrink-0 items-center justify-center rounded-control p-[4px] text-muted [&:hover]:bg-soft [&:hover]:text-ink',
+        className,
+      )}
+      aria-label={label}
+      title={label}
+    >
       {children}
     </button>
   );
 }
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="empty">
+    <div className="flex flex-col items-center justify-center gap-[16px] px-[20px] py-[70px] text-center text-slate">
       <Inbox size={30} strokeWidth={1.5} />
-      <p>{title}</p>
+      <p className="text-[14px] text-muted">{title}</p>
       {children}
     </div>
   );
@@ -164,7 +210,7 @@ export function Modal({
   return createPortal(
     <dialog
       ref={ref}
-      className={`modal ${className}`}
+      className={clsx('modal', className)}
       aria-labelledby={titleId}
       inert={!open}
       aria-hidden={!open || undefined}
@@ -218,7 +264,7 @@ export function Popover({
     };
   }, [open]);
   return (
-    <div className={`popover-wrap ${className}`} ref={ref}>
+    <div className={clsx('popover-wrap', className)} ref={ref}>
       {trigger(() => setOpen((v) => !v), open)}
       {present && (
         <div
@@ -240,13 +286,21 @@ export function CheckBox({
   checked,
   label,
   onChange,
+  className,
 }: {
   checked: boolean;
   label: string;
   onChange: () => void;
+  className?: string;
 }) {
   return (
-    <label className={`checkbox ${checked ? 'checked' : ''}`}>
+    <label
+      className={cn(
+        'checkbox grid size-[18px] shrink-0 place-items-center rounded-[4px] border p-0 [&:hover]:border-ink',
+        checked ? 'border-ink bg-ink text-paper' : 'border-slate text-ink',
+        className,
+      )}
+    >
       <input type="checkbox" className="sr-only" checked={checked} aria-label={label} onChange={onChange} />
       {checked && <Check size={15} />}
     </label>
@@ -296,7 +350,7 @@ export function ViewTools({ sort, onSort, filters, onFilter, items = [], allowSn
               label="Filter items"
               aria-expanded={open}
               onClick={toggle}
-              className={activeFilters ? 'filter-active' : ''}
+              className={clsx(activeFilters && 'filter-active bg-selected text-ink [&:hover]:bg-selected')}
             >
               <span className="interface-icon icon-filter" aria-hidden="true" />
             </IconButton>
@@ -356,7 +410,7 @@ export function ViewHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className={`view-header painted ${count ? 'with-count' : ''}`}>
+    <header className={clsx('view-header painted', count && 'with-count')}>
       <div className="header-top">
         <div>
           <h1>{title}</h1>

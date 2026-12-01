@@ -36,9 +36,9 @@ function UncertainRow({ item }: { item: Case }) {
   return (
     <div className="uncertain-row">
       <div>
-        <div className="row-between">
+        <div className="flex items-center justify-between gap-row">
           <strong>{item.who}</strong>
-          <span className="muted small">{relative(item.updatedAt)}</span>
+          <span className="text-caption text-muted">{relative(item.updatedAt)}</span>
         </div>
         <h3>{item.title}</h3>
         <p>{item.summary}</p>
@@ -165,7 +165,7 @@ export function Overview() {
                       <strong>{item.title}</strong>
                       <small>{item.who}</small>
                     </span>
-                    <small className={needsAttention(item) ? 'attention-text' : ''}>{due(item.dueAt)}</small>
+                    <small className={needsAttention(item) ? 'text-warning' : ''}>{due(item.dueAt)}</small>
                   </button>
                 </div>
               ))}
@@ -215,8 +215,8 @@ export function Overview() {
       )}
       {!searching && uncertain.length > 0 && (
         <section className="panel uncertain-panel">
-          <div className="row-between">
-            <h2>Needs a category</h2>
+          <div className="flex items-center justify-between gap-row">
+            <h2 className="text-[17px]">Needs a category</h2>
             <span className="count-badge attention">{uncertain.length}</span>
           </div>
           {uncertain.map((c) => (

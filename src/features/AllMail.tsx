@@ -394,7 +394,7 @@ export function AllMail() {
               <div className="merge-history-item" key={merge.id}>
                 <div>
                   <strong>{merge.sourceTitle}</strong>
-                  <p className="muted small">{fullTime(merge.createdAt)}</p>
+                  <p className="text-caption text-muted">{fullTime(merge.createdAt)}</p>
                 </div>
                 <Button
                   disabled={index !== 0}

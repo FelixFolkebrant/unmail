@@ -26,7 +26,7 @@ function UpdateDetail({ item }: { item: Case }) {
   const messages = data?.messages.filter((m) => threadIds.has(m.threadId)) || [];
   return (
     <aside className="panel detail-panel update-detail">
-      <div className="row-between detail-eyebrow">
+      <div className="detail-eyebrow flex items-center justify-between gap-row">
         <span>
           {item.source}
           {item.context && ` / ${item.context}`}
@@ -109,7 +109,7 @@ export function Updates() {
       </ViewHeader>
       <div className="split-layout">
         <div className="panel list-panel updates-list">
-          <div className="group-heading row-between list-tools">
+          <div className="group-heading list-tools flex items-center justify-between gap-row">
             {tab === 'unseen' && items.length > 0 && (
               <Button busy={busy} onClick={() => void markAll()}>
                 <Check size={15} />

@@ -90,7 +90,7 @@ export default function App() {
       <Sidebar onAccount={() => setAccount(true)} />
       {loading && !data ? (
         <div className="app-loading">
-          <LoaderCircle className="spin" size={25} />
+          <LoaderCircle className="motion-safe:animate-spin" size={25} />
           <span>Loading mailbox…</span>
         </div>
       ) : error ? (

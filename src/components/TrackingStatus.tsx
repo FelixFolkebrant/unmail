@@ -28,7 +28,7 @@ export function TrackingHistory({ item }: { item: Case }) {
   const current = stages.indexOf(item.tracking?.stage || '');
   const ongoing = state !== 'ready' && state !== 'resolved';
   return (
-    <span className="stage-track" aria-hidden="true">
+    <span className="stage-track mt-[3px] flex w-full gap-[4px]" aria-hidden="true">
       {stages.map((stage, index) => (
         <i
           key={stage}
