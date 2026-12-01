@@ -14,10 +14,12 @@ export function SenderAvatar({
   name,
   email,
   className,
+  photoUrl,
 }: {
   name: string;
   email: string;
   className?: string;
+  photoUrl?: string;
 }) {
   const { senderPhotos, data } = useStore();
   const [failedUrl, setFailedUrl] = useState<string>();
@@ -29,7 +31,7 @@ export function SenderAvatar({
       : data?.account.demo && address === 'designacademy@example.com'
         ? '/icons/design-academy.png'
         : undefined;
-  const photo = url || brand;
+  const photo = photoUrl || url || brand;
   const color =
     Array.from(address || name).reduce((total, letter) => total + letter.charCodeAt(0), 0) %
     avatarColors.length;

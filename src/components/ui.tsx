@@ -181,7 +181,7 @@ export function Modal({
   onClose,
   className = '',
 }: {
-  title: string;
+  title: ReactNode;
   children: ReactNode;
   onClose: () => void;
   className?: string;
@@ -315,15 +315,13 @@ export interface Filters {
   query: string;
   source: string;
   snoozed: boolean;
-  jobs: boolean;
 }
-export const emptyFilters: Filters = { query: '', source: '', snoozed: false, jobs: false };
+export const emptyFilters: Filters = { query: '', source: '', snoozed: false };
 export function filterItems(items: Case[], filters: Filters) {
   return items.filter(
     (i) =>
       `${i.title} ${i.who} ${i.summary} ${i.context}`.toLowerCase().includes(filters.query.toLowerCase()) &&
-      (!filters.source || i.source === filters.source) &&
-      (!filters.jobs || /job|application/i.test(i.kind)),
+      (!filters.source || i.source === filters.source),
   );
 }
 
@@ -377,7 +375,6 @@ interface CaseListToolbarProps {
   onFilter: (filters: Filters) => void;
   items: Case[];
   allowSnoozed?: boolean;
-  allowJobs?: boolean;
   children?: ReactNode;
 }
 
@@ -393,10 +390,9 @@ export function CaseListToolbar({
   onFilter,
   items,
   allowSnoozed,
-  allowJobs,
   children,
 }: CaseListToolbarProps) {
-  const activeFilters = filters.query || filters.source || (allowSnoozed && filters.snoozed) || filters.jobs;
+  const activeFilters = filters.query || filters.source || (allowSnoozed && filters.snoozed);
   return (
     <div className="group-heading list-tools flex items-center justify-between gap-row">
       <div className="flex items-center gap-2">
@@ -450,16 +446,6 @@ export function CaseListToolbar({
                   onChange={(e) => onFilter({ ...filters, snoozed: e.target.checked })}
                 />
                 Show snoozed
-              </label>
-            )}
-            {allowJobs && (
-              <label className="inline-label">
-                <input
-                  type="checkbox"
-                  checked={filters.jobs}
-                  onChange={(e) => onFilter({ ...filters, jobs: e.target.checked })}
-                />
-                Job applications only
               </label>
             )}
             {activeFilters && (

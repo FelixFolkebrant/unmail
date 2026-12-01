@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { Account, Case, Mail, MailboxError, MailboxFailure, Merge } from '../shared/types.ts';
+import type { Account, Case, Mail, MailboxError, MailboxFailure, Merge, Project } from '../shared/types.ts';
 import { config } from './config.ts';
 
 export interface Tokens {
@@ -24,6 +24,9 @@ export class Store {
       CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, data TEXT NOT NULL, tokens TEXT, history_id TEXT);
       CREATE TABLE IF NOT EXISTS cases (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, data TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS cases_account ON cases(account_id);
+      CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, data TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS projects_account ON projects(account_id);
+      CREATE TABLE IF NOT EXISTS contact_names (account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, email TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY(account_id, email));
       CREATE TABLE IF NOT EXISTS messages (id TEXT NOT NULL, account_id TEXT NOT NULL, thread_id TEXT NOT NULL, data TEXT NOT NULL, html_body TEXT, PRIMARY KEY(account_id,id));
       CREATE INDEX IF NOT EXISTS messages_thread ON messages(account_id,thread_id);
       CREATE TABLE IF NOT EXISTS associations (account_id TEXT NOT NULL, thread_id TEXT NOT NULL, case_id TEXT NOT NULL, PRIMARY KEY(account_id,thread_id));
@@ -142,6 +145,33 @@ export class Store {
       });
       this.saveAccount({ ...account, syncError: failure.detail, syncErrorId: id });
       return id;
+    });
+  }
+  projects(accountId: string): Project[] {
+    return this.db
+      .prepare('SELECT data FROM projects WHERE account_id=? ORDER BY rowid')
+      .all(accountId)
+      .map((row) => JSON.parse(String(row.data)));
+  }
+  project(accountId: string, id: string): Project | undefined {
+    const row = this.db.prepare('SELECT data FROM projects WHERE account_id=? AND id=?').get(accountId, id);
+    return row ? JSON.parse(String(row.data)) : undefined;
+  }
+  saveProject(project: Project) {
+    this.db
+      .prepare('INSERT INTO projects VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data')
+      .run(project.id, project.accountId, JSON.stringify(project));
+  }
+  contactNames(accountId: string): Record<string, string> {
+    const rows = this.db.prepare('SELECT email, name FROM contact_names WHERE account_id=?').all(accountId);
+    return Object.fromEntries(rows.map(({ email, name }) => [String(email), String(name)]));
+  }
+  saveContactName(accountId: string, emails: string[], name: string) {
+    const upsert = this.db.prepare(
+      'INSERT INTO contact_names(account_id,email,name) VALUES(?,?,?) ON CONFLICT(account_id,email) DO UPDATE SET name=excluded.name',
+    );
+    this.transaction(() => {
+      for (const email of emails) upsert.run(accountId, email, name);
     });
   }
   cases(accountId: string): Case[] {

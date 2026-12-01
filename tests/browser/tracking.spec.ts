@@ -18,6 +18,7 @@ test.beforeAll(() => {
     messages: store.messages('demo'),
     associations: store.associations('demo'),
     merges: [],
+    projects: [],
     config: { google: false, openrouter: false, development: false },
   };
   store.close();

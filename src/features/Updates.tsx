@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Case, Mail } from '../../shared/types';
 import { CaseMenu, FullMailDialog } from '../components/CaseActions';
 import { MailBody } from '../components/MailBody';
+import { ProjectTags } from '../components/ProjectTags';
 import { SenderAvatar } from '../components/SenderAvatar';
 import {
   CaseListToolbar,
@@ -34,6 +35,7 @@ function UpdateDetail({ item }: { item: Case }) {
         <CaseMenu item={item} />
       </div>
       <h2>{item.title}</h2>
+      <ProjectTags caseId={item.id} />
       <div className="update-events">
         {messages.map((message) => (
           <article key={message.id}>
@@ -157,6 +159,7 @@ export function Updates() {
                           </span>
                           <strong className={checked ? 'text-muted' : undefined}>{item.title}</strong>
                           <span>{item.summary}</span>
+                          <ProjectTags caseId={item.id} />
                         </span>
                         <small>
                           Latest {relative(item.updatedAt)} · {count} {count === 1 ? 'email' : 'emails'}

@@ -4,6 +4,7 @@ import {
   Check,
   ChevronRight,
   FlaskConical,
+  Folder,
   FolderInput,
   Link2,
   Mail as MailIcon,
@@ -17,6 +18,7 @@ import { fullTime, shortDate } from '../lib/format';
 import { ignoreError, useStore } from '../lib/store';
 import { ClassificationPreviewDialog } from './ClassificationPreviewDialog';
 import { MailBody } from './MailBody';
+import { ProjectMembershipDialog, ProjectTags } from './ProjectTags';
 import { SenderAvatar } from './SenderAvatar';
 import { Button, ButtonLink, IconButton, Modal } from './ui';
 
@@ -27,15 +29,23 @@ export function gmailThreadUrl(thread: string, email = '') {
 export function OriginalEmails({ item, onClose }: { item: Case; onClose: () => void }) {
   const { data } = useStore();
   const [previewId, setPreviewId] = useState<string>();
+  const [projectsOpen, setProjectsOpen] = useState(false);
   const threads = new Set(data?.associations.filter((a) => a.caseId === item.id).map((a) => a.threadId));
   const messages = data?.messages.filter((m) => threads.has(m.threadId)) || [];
   return (
     <>
       <Modal title="Original emails" onClose={onClose} className="email-modal">
+        <div className="flex flex-wrap items-center gap-row">
+          <ProjectTags caseId={item.id} />
+          <Button variant="ghost" onClick={() => setProjectsOpen(true)}>
+            <Folder size={15} /> Manage projects
+          </Button>
+        </div>
         {messages.map((m) => (
           <OriginalMail message={m} key={m.id} onTry={() => setPreviewId(m.id)} />
         ))}
       </Modal>
+      {projectsOpen && <ProjectMembershipDialog caseId={item.id} onClose={() => setProjectsOpen(false)} />}
       {previewId && (
         <ClassificationPreviewDialog
           caseId={item.id}
@@ -371,7 +381,7 @@ function MoveCaseMenu({
   );
 }
 
-type CaseDialog = 'merge' | 'original' | 'preview';
+type CaseDialog = 'merge' | 'projects' | 'original' | 'preview';
 
 export function CaseMenu({ item }: { item: Case }) {
   const { patch, mutate, data, notify } = useStore();
@@ -447,6 +457,15 @@ export function CaseMenu({ item }: { item: Case }) {
                 void patch(item, { category }, `Moved to ${categoryLabels[category]}`).catch(ignoreError)
               }
             />
+            <DropdownMenu.Item
+              className="case-menu-item"
+              onSelect={() => {
+                pendingDialog.current = 'projects';
+              }}
+            >
+              <Folder size={16} aria-hidden="true" />
+              Manage projects
+            </DropdownMenu.Item>
             <DropdownMenu.Separator className="case-menu-divider" />
             <DropdownMenu.Item
               className="case-menu-item"
@@ -498,6 +517,7 @@ export function CaseMenu({ item }: { item: Case }) {
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
       {dialog === 'merge' && <MergeDialog item={item} onClose={closeDialog} />}
+      {dialog === 'projects' && <ProjectMembershipDialog caseId={item.id} onClose={closeDialog} />}
       {dialog === 'original' && <OriginalEmails item={item} onClose={closeDialog} />}
       {dialog === 'preview' && <ClassificationPreviewDialog caseId={item.id} onClose={closeDialog} />}
     </>

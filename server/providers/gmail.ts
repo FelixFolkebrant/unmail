@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { compile } from 'html-to-text';
 import { categories, type Mail } from '../../shared/types.ts';
 import { config, requireCredentials } from '../config.ts';
@@ -26,6 +27,66 @@ export interface GmailHistory {
 }
 export function shouldArchive(category: string, uncertain: boolean) {
   return category === 'unimportant' && !uncertain;
+}
+
+interface DraftAttachment {
+  name: string;
+  mimeType: string;
+  bytes: Buffer;
+}
+
+function mimeBase64(bytes: Buffer) {
+  return (
+    bytes
+      .toString('base64')
+      .match(/.{1,76}/g)
+      ?.join('\r\n') || ''
+  );
+}
+
+function attachmentDisposition(name: string) {
+  const filename = name.replace(/[\r\n]/g, ' ');
+  const header = 'Content-Disposition: attachment';
+  if (/^[\w. -]{1,40}$/.test(filename)) return `${header}; filename="${filename}"`;
+  const encoded = encodeURIComponent(filename).replace(
+    /['()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  const segments = encoded.match(/(?:%[0-9A-F]{2}|[^%]){1,18}/g) || ['attachment'];
+  const parameters = segments.map((segment, index) => {
+    const key = segments.length === 1 ? 'filename*' : `filename*${index}*`;
+    return `${key}=${index === 0 ? "UTF-8''" : ''}${segment}`;
+  });
+  return [header, ...parameters].join(';\r\n ');
+}
+
+function draftMime(text: string, attachments: DraftAttachment[]) {
+  const body = [
+    'Content-Type: text/plain; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    mimeBase64(Buffer.from(text)),
+  ];
+  if (!attachments.length) return body;
+  const boundary = `unmail_${randomUUID()}`;
+  return [
+    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+    '',
+    `--${boundary}`,
+    ...body,
+    ...attachments.flatMap(({ name, mimeType, bytes }) => {
+      const type = /^[\w.+-]+\/[\w.+-]+$/.test(mimeType) ? mimeType : 'application/octet-stream';
+      return [
+        `--${boundary}`,
+        `Content-Type: ${type}`,
+        'Content-Transfer-Encoding: base64',
+        attachmentDisposition(name),
+        '',
+        mimeBase64(bytes),
+      ];
+    }),
+    `--${boundary}--`,
+  ];
 }
 
 export class Gmail {
@@ -161,7 +222,13 @@ export class Gmail {
     }
   }
 
-  async createDraft(accountId: string, mail: Mail, text: string, existingId?: string) {
+  async createDraft(
+    accountId: string,
+    mail: Mail,
+    text: string,
+    existingId?: string,
+    attachments: DraftAttachment[] = [],
+  ) {
     // No send endpoint is exposed by this application.
     const clean = (s: string) => s.replace(/[\r\n]/g, ' ');
     const subject = /^re:/i.test(mail.subject) ? mail.subject : `Re: ${mail.subject}`;
@@ -169,13 +236,10 @@ export class Gmail {
       `To: ${clean(mail.fromEmail)}`,
       `Subject: =?UTF-8?B?${Buffer.from(subject).toString('base64')}?=`,
       'MIME-Version: 1.0',
-      'Content-Type: text/plain; charset=UTF-8',
-      'Content-Transfer-Encoding: base64',
       ...(mail.messageId
         ? [`In-Reply-To: ${clean(mail.messageId)}`, `References: ${clean(mail.messageId)}`]
         : []),
-      '',
-      Buffer.from(text).toString('base64'),
+      ...draftMime(text, attachments),
     ].join('\r\n');
     const body = { message: { threadId: mail.threadId, raw: Buffer.from(raw).toString('base64url') } };
     if (existingId) {

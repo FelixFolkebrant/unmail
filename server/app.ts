@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import express from 'express';
 import { z } from 'zod';
 import { config } from './config.ts';
+import { Drive } from './providers/drive.ts';
 import type { Gmail } from './providers/gmail.ts';
 import { registerAccountsRoutes } from './routes/accounts.ts';
 import { registerAiRoutes } from './routes/ai.ts';
@@ -10,11 +11,13 @@ import { registerAuthRoutes } from './routes/auth.ts';
 import { registerCasesRoutes } from './routes/cases.ts';
 import { routeContext } from './routes/context.ts';
 import { registerDocumentsRoutes } from './routes/documents.ts';
+import { registerProjectsRoutes } from './routes/projects.ts';
 import { LoggedMailboxError, type SyncService } from './services/sync.ts';
 import type { Store } from './store.ts';
 
 export function createApp(store: Store, gmail: Gmail, sync: SyncService) {
   const context = routeContext(store, gmail, sync);
+  const drive = new Drive(gmail);
   const { selected } = context;
   const app = express();
   app.disable('x-powered-by');
@@ -54,6 +57,8 @@ export function createApp(store: Store, gmail: Gmail, sync: SyncService) {
       messages: store.messages(account.id),
       associations: store.associations(account.id),
       merges: store.merges(account.id),
+      projects: store.projects(account.id),
+      contactNames: store.contactNames(account.id),
       mailboxError: error && {
         id: error.id,
         summary: error.summary,
@@ -71,7 +76,8 @@ export function createApp(store: Store, gmail: Gmail, sync: SyncService) {
   registerAccountsRoutes(app, context);
   registerCasesRoutes(app, context);
   registerDocumentsRoutes(app, context);
-  registerAiRoutes(app, context);
+  registerProjectsRoutes(app, context, drive);
+  registerAiRoutes(app, context, drive);
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API route not found.' }));
   if (existsSync(resolve('dist/index.html'))) {
     app.use('/assets', express.static(resolve('dist/assets'), { maxAge: '1y', immutable: true }));

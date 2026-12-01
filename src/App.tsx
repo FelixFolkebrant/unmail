@@ -7,6 +7,7 @@ import { Button, IconButton } from './components/ui';
 import { AllMail } from './features/AllMail';
 import { Conversations } from './features/Conversations';
 import { Overview } from './features/Overview';
+import { ProjectPage } from './features/Projects';
 import { Settings } from './features/Settings';
 import { Tasks } from './features/Tasks';
 import { TrackingView } from './features/Tracking';
@@ -69,6 +70,7 @@ export default function App() {
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
   }, []);
+  const project = page === 'projects' ? data?.projects?.find(({ id }) => id === selectedId) : undefined;
   const view =
     page === 'tasks' ? (
       <Tasks />
@@ -80,6 +82,8 @@ export default function App() {
       <Conversations />
     ) : page === 'mail' ? (
       <AllMail />
+    ) : project ? (
+      <ProjectPage key={project.id} project={project} />
     ) : page === 'settings' ? (
       <Settings key={data?.account.id} />
     ) : (

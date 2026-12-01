@@ -37,6 +37,14 @@ Google may show an unverified-app notice for your own test OAuth application. Us
 
 Gmail sign-in requests read-only access to Contacts and Other contacts for sender photos. If you connected before these permissions were added, use **Add Gmail account** and sign in again with the same address to grant them. Unmail matches photos by email address and shows initials when a photo is unavailable. Gmail's public API has no sender-logo or verified-badge field.
 
+**Conversations → Contacts** lists people from open and closed conversations in the selected mailbox. Search by name or email to start a new message in Gmail or see your conversation history, shared projects, and attachments. With read-only Google Contacts access, matching saved contacts also show their alternate emails, organization, job title, phone numbers, and websites.
+
+## Use projects and Drive files
+
+Use **New project** in the sidebar to create a project. On the project's **Overview**, use **Add mail** to tag mail and **Enable Outreach** to show the project's Outreach page. You can also tag mail through **Manage projects** on a case. Tagged mail also appears in its usual mailbox views.
+
+To use Drive files, enable the [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) in the same Google Cloud project. In the **Drive files** section of the project **Overview**, choose **Connect Google Drive** for the selected Gmail account and grant read-only Drive access. Use **Add Drive link** to link a file or folder to the project. In a conversation reply, choose **Attach from project files** and select a file. Google Docs, Sheets, Slides, and Drawings attach as PDFs. **Open in Gmail** saves the reply and its selected files as a draft.
+
 ## Edit and try prompts
 
 Open the files in [`prompts/`](prompts/) in any text editor:

@@ -1,14 +1,26 @@
-import { ArrowLeft, ArrowUpRight, Check, PanelRight, Paperclip, Sparkles, Type } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Check,
+  Folder,
+  PanelRight,
+  Paperclip,
+  Sparkles,
+  Type,
+  X,
+} from 'lucide-react';
 import { type ChangeEvent, Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { Case, Mail } from '../../../shared/types';
+import type { Case, DriveDraftFile, Mail } from '../../../shared/types';
 import { isClosed } from '../../../shared/types';
 import { CaseMenu, OriginalEmails } from '../../components/CaseActions';
+import { ProjectTags } from '../../components/ProjectTags';
 import { Button, IconButton, Modal, Popover } from '../../components/ui';
 import { conversationDay, dayKey } from '../../lib/format';
 import { indexMailPreviews } from '../../lib/mailPreview';
 import { ignoreError, useStore } from '../../lib/store';
 
 import { ContextPanel } from './ContextPanel';
+import { ProjectFilePicker } from './ProjectFilePicker';
 import type { Participant } from './participants';
 import { ThreadMessage } from './ThreadMessage';
 
@@ -31,6 +43,8 @@ export function ConversationThread({
   const [draft, setDraft] = useState(item.draft);
   const [savedDraft, setSavedDraft] = useState(item.draft);
   const [busy, setBusy] = useState(false);
+  const [driveBusy, setDriveBusy] = useState(false);
+  const [filePicker, setFilePicker] = useState(false);
   const [refine, setRefine] = useState(false);
   const [instruction, setInstruction] = useState('');
   const [original, setOriginal] = useState(false);
@@ -42,6 +56,19 @@ export function ConversationThread({
   const contentRef = useRef<HTMLDivElement>(null);
   const previewFor = useMemo(() => indexMailPreviews(messages), [messages]);
   const contactNames = participants.map((person) => person.name).join(', ');
+  const driveFiles = item.draftDriveFiles || [];
+  const hasProjectFiles =
+    data?.account.driveConnected &&
+    data.projects?.some(({ folders, files }) => folders.length || files?.length);
+  const hasIncomingMail = messages.some(({ outgoing }) => !outgoing);
+  const updateDriveFiles = async (files: DriveDraftFile[]) => {
+    setDriveBusy(true);
+    try {
+      await patch(item, { draftDriveFiles: files });
+    } finally {
+      setDriveBusy(false);
+    }
+  };
 
   const showMessage = (id: string) => {
     const message = document.getElementById(`thread-message-${id}`);
@@ -110,7 +137,7 @@ export function ConversationThread({
       setOriginal(true);
       return;
     }
-    if (!draft.trim()) {
+    if (!draft.trim() && !driveFiles.length) {
       const thread = messages.at(-1)?.threadId;
       window.open(
         `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(data?.account.email || '')}#all/${thread}`,
@@ -170,6 +197,7 @@ export function ConversationThread({
             <p className="thread-participants" title={contactNames}>
               {contactNames}
             </p>
+            <ProjectTags caseId={item.id} />
           </div>
           <div className="thread-actions">
             <Button
@@ -232,6 +260,32 @@ export function ConversationThread({
                   placeholder="Write a reply…"
                   rows={2}
                 />
+                {driveFiles.length > 0 && (
+                  <ul aria-label="Draft attachments" className="mt-2 flex flex-wrap gap-1">
+                    {driveFiles.map(({ fileId, name }) => (
+                      <li
+                        key={fileId}
+                        className="flex min-w-0 items-center gap-1 rounded-control border border-line pl-2"
+                      >
+                        <Paperclip size={13} className="shrink-0" aria-hidden="true" />
+                        <span className="truncate" title={name}>
+                          {name}
+                        </span>
+                        <IconButton
+                          label={`Remove ${name} from draft`}
+                          disabled={driveBusy || busy}
+                          onClick={() =>
+                            void updateDriveFiles(driveFiles.filter((file) => file.fileId !== fileId)).catch(
+                              ignoreError,
+                            )
+                          }
+                        >
+                          <X size={14} />
+                        </IconButton>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 <div className="composer-toolbar">
                   <div className="composer-tools">
                     <IconButton
@@ -241,6 +295,15 @@ export function ConversationThread({
                     >
                       <Paperclip size={19} />
                     </IconButton>
+                    {hasProjectFiles && hasIncomingMail && (
+                      <IconButton
+                        label="Attach from project files"
+                        disabled={driveBusy || busy}
+                        onClick={() => setFilePicker(true)}
+                      >
+                        <Folder size={18} />
+                      </IconButton>
+                    )}
                     <Popover
                       trigger={(toggle) => (
                         <IconButton label="Text size" onClick={toggle}>
@@ -299,7 +362,12 @@ export function ConversationThread({
                       </div>
                     </Popover>
                   </div>
-                  <Button variant="primary" busy={busy} onClick={() => void openGmail().catch(ignoreError)}>
+                  <Button
+                    variant="primary"
+                    busy={busy}
+                    disabled={driveBusy}
+                    onClick={() => void openGmail().catch(ignoreError)}
+                  >
                     Open in Gmail
                     <ArrowUpRight size={16} />
                   </Button>
@@ -326,6 +394,15 @@ export function ConversationThread({
           uploadRef={fileInput}
           onShowMessage={showMessage}
           onClose={() => setContextOpen(false)}
+        />
+      )}
+      {filePicker && (
+        <ProjectFilePicker
+          caseId={item.id}
+          selectedFiles={driveFiles}
+          busy={driveBusy}
+          onChoose={(file) => void updateDriveFiles([...driveFiles, file]).catch(ignoreError)}
+          onClose={() => setFilePicker(false)}
         />
       )}
       {refine && (

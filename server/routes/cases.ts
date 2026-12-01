@@ -3,6 +3,7 @@ import type { Express } from 'express';
 import { z } from 'zod';
 import { type Case, categories } from '../../shared/types.ts';
 import { requireCredentials } from '../config.ts';
+import { draftDriveFiles } from '../providers/drive.ts';
 import { relatedCases } from '../services/cases.ts';
 import type { RouteContext } from './context.ts';
 
@@ -14,6 +15,7 @@ export function registerCasesRoutes(app: Express, context: RouteContext) {
       category: z.enum(categories).optional(),
       status: statusSchema.optional(),
       draft: z.string().max(100_000).optional(),
+      draftDriveFiles: draftDriveFiles.optional(),
       snoozedUntil: z.iso.datetime({ offset: true }).nullable().optional(),
       dueAt: z.iso.datetime({ offset: true }).nullable().optional(),
     })
@@ -56,7 +58,10 @@ export function registerCasesRoutes(app: Express, context: RouteContext) {
       }
       // Provider calls may overlap incoming mail or a note edit; preserve the latest record.
       next = buildNext(getCase(item.id));
-      if (categoryChanged && next.category !== 'conversations') next.draft = '';
+      if (categoryChanged && next.category !== 'conversations') {
+        next.draft = '';
+        next.draftDriveFiles = undefined;
+      }
       store.transaction(() => {
         store.saveCase(next);
         if (patch.category && !selected(item.accountId).demo) store.queueLabels(next);

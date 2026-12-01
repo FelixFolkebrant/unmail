@@ -7,7 +7,7 @@ export class ProviderError extends Error {
     super(message);
   }
 }
-export async function requestJson<T>(url: string, init: RequestInit = {}): Promise<T> {
+export async function providerResponse(url: string, init: RequestInit = {}) {
   const response = await fetch(url, { ...init, signal: init.signal || AbortSignal.timeout(90_000) });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as {
@@ -23,6 +23,10 @@ export async function requestJson<T>(url: string, init: RequestInit = {}): Promi
       `${init.method || 'GET'} ${origin}${pathname}`,
     );
   }
+  return response;
+}
+export async function requestJson<T>(url: string, init: RequestInit = {}): Promise<T> {
+  const response = await providerResponse(url, init);
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }

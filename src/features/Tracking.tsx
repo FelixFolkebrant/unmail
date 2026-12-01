@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Case } from '../../shared/types';
 import { isClosed } from '../../shared/types';
 import { CaseMenu, OriginalButton } from '../components/CaseActions';
+import { ProjectTags } from '../components/ProjectTags';
 import { TrackingStatus, trackingPresentation } from '../components/TrackingStatus';
 import {
   Button,
@@ -66,6 +67,7 @@ function TrackingDetail({ item, onToggle }: { item: Case; onToggle: () => void }
         <CaseMenu item={item} />
       </div>
       <h2>{item.title}</h2>
+      <ProjectTags caseId={item.id} />
       {tracking?.deadline && !complete && (
         <div className={`status-banner ${pickup ? 'ready' : ''}`}>
           <span>{pickup ? '!' : <Clock3 size={16} />}</span>
@@ -148,7 +150,6 @@ export function TrackingView() {
               filters={filters}
               onFilter={setFilters}
               items={showHistory ? resolved : all}
-              allowJobs
             />
             <div className="relative flow-root" ref={listRef}>
               {items.length ? (
@@ -180,6 +181,7 @@ export function TrackingView() {
                             {item.who}
                             {item.context && ` · ${item.context}`}
                           </p>
+                          <ProjectTags caseId={item.id} />
                           <div className="tracking-row-meta flex items-center justify-between gap-row">
                             <TrackingStatus item={item} />
                             {item.tracking?.deadline && !checked && (
@@ -208,7 +210,7 @@ export function TrackingView() {
               ) : (
                 <Empty
                   title={
-                    filters.query || filters.source || filters.jobs
+                    filters.query || filters.source
                       ? 'No matching tracking items'
                       : showHistory
                         ? 'No resolved tracking'

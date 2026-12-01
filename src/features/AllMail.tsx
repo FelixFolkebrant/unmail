@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, Link2, Paperclip, RotateCcw, Search } from '
 import { Fragment, useState } from 'react';
 import { type Case, type Category, categories, categoryLabels, type Mail } from '../../shared/types';
 import { OriginalEmails } from '../components/CaseActions';
+import { ProjectTags } from '../components/ProjectTags';
 import { SenderAvatar } from '../components/SenderAvatar';
 import { Button, Empty, Modal, ViewHeader } from '../components/ui';
 import { fullTime, relative } from '../lib/format';
@@ -357,6 +358,7 @@ export function AllMail() {
                                 </strong>
                                 <span>{message.snippet}</span>
                               </button>
+                              <ProjectTags caseId={item.id} />
                             </td>
                             <td>
                               <select
