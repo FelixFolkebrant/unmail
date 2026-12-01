@@ -94,6 +94,11 @@ export function registerCasesRoutes(app: Express, context: RouteContext) {
       res.json(result);
     });
   });
+  app.post('/api/cases/:id/classification-preview', async (req, res) => {
+    const item = getCase(req.params.id);
+    const { messageId } = z.strictObject({ messageId: z.string().min(1).optional() }).parse(req.body);
+    res.json(await sync.previewClassification(item, messageId));
+  });
   app.post('/api/cases/:id/reclassify', async (req, res) => {
     const item = getCase(req.params.id);
     if (selected(item.accountId).demo) throw new Error('Choose a category manually in the demo mailbox.');

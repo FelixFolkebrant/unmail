@@ -104,6 +104,38 @@
   font-size: 13px;
   margin-bottom: 20px;
 }
+.classification-preview > [role="alert"] {
+  margin: 16px 0 0;
+}
+.classification-result {
+  margin-top: 20px;
+  border-top: 1px solid var(--color-line);
+  padding-top: 16px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.classification-result h3 {
+  margin-bottom: 12px;
+  font-size: 15px;
+}
+.classification-result dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 8px 12px;
+}
+.classification-result dl > div {
+  display: contents;
+}
+.classification-result dt {
+  color: var(--color-muted);
+}
+.classification-result details {
+  margin-top: 16px;
+}
+.classification-result summary {
+  margin-bottom: 8px;
+  cursor: pointer;
+}
 .modal form {
   display: flex;
   flex-direction: column;

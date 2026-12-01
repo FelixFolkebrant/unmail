@@ -1,10 +1,16 @@
-import type { Case } from '../../shared/types.ts';
+import type { Case, ClassificationPreview } from '../../shared/types.ts';
 import { requireCredentials } from '../config.ts';
-import { type Gmail, type GmailHistory, type GmailMessage, parseGmailMessage } from '../providers/gmail.ts';
+import {
+  type Gmail,
+  type GmailHistory,
+  type GmailMessage,
+  parseGmailMessage,
+  shouldArchive,
+} from '../providers/gmail.ts';
 import { ProviderError } from '../providers/http.ts';
-import { classify } from '../providers/openrouter.ts';
+import { classify, classifyWithJev } from '../providers/openrouter.ts';
 import type { Store } from '../store.ts';
-import { ingest } from './cases.ts';
+import { ingest, resolveCaseArrival } from './cases.ts';
 
 type Step = { summary: string; notFound?: string; reference?: string };
 class MailboxStepError extends Error {
@@ -228,6 +234,31 @@ export class SyncService {
         return { imported };
       });
     });
+  }
+  async previewClassification(item: Case, messageId?: string): Promise<ClassificationPreview> {
+    const messages = this.store.caseMessages(item);
+    const index =
+      messageId === undefined ? messages.length - 1 : messages.findIndex((m) => m.id === messageId);
+    const mail = messages[index];
+    if (!mail) throw new Error('Email not found in this case.');
+
+    const previous = index === messages.length - 1 ? item : undefined;
+    const { extraction, firstPass, usedExtractionModel } = await classifyWithJev(
+      messages.slice(0, index + 1),
+      previous,
+    );
+    const { category, status } = resolveCaseArrival(this.store, mail, extraction);
+    const needsReview = status === 'uncertain';
+    return {
+      subject: mail.subject,
+      firstPass,
+      usedExtractionModel,
+      suggestedCategory: extraction.category,
+      confidence: extraction.confidence,
+      resultingCategory: category,
+      needsReview,
+      wouldArchive: shouldArchive(category, needsReview),
+    };
   }
   async reclassify(item: Case) {
     return this.withLock(item.accountId, () =>

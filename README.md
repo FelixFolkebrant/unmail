@@ -37,6 +37,19 @@ Google may show an unverified-app notice for your own test OAuth application. Us
 
 Gmail sign-in requests read-only access to Contacts and Other contacts for sender photos. If you connected before these permissions were added, use **Add Gmail account** and sign in again with the same address to grant them. Unmail matches photos by email address and shows initials when a photo is unavailable. Gmail's public API has no sender-logo or verified-badge field.
 
+## Edit and try prompts
+
+Open the files in [`prompts/`](prompts/) in any text editor:
+
+- [`jev-triage.json`](prompts/jev-triage.json) contains the first-pass questions and the five category descriptions. Edit the text values and keep the JSON keys.
+- [`classify-case.md`](prompts/classify-case.md) instructs the second model how to classify a case and extract its details.
+- [`draft-reply.md`](prompts/draft-reply.md) and [`answer-thread.md`](prompts/answer-thread.md) control reply drafting and answers about conversations.
+- [`shared-email-rules.md`](prompts/shared-email-rules.md) is prepended to all three Markdown prompts.
+
+Save your edits and run AI again. The server reads the prompt files for each run, so prompt edits take effect without restarting. Existing classifications stay in place until the usual classification or reclassification runs. Missing, empty, or invalid prompt files produce an error when used.
+
+In **All mail**, open a message and choose **Try on this email**. The **Case actions → Try classification** shortcut previews the latest message in that case. Select **Run classification** to see Jev's scores, the suggested category, the case outcome, and whether Gmail's inbox label would be removed. The preview uses OpenRouter and leaves the case and Gmail untouched.
+
 ## Implemented
 
 - Overview with category summaries and uncertain-mail review.

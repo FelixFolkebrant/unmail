@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { type TestContext, test } from 'node:test';
 import { config } from '../server/config.ts';
-import { classify } from '../server/providers/openrouter.ts';
+import { classify, writeDraft } from '../server/providers/openrouter.ts';
 import type { Mail } from '../shared/types.ts';
 
 const source: Mail = {
@@ -61,6 +62,9 @@ function mockProvider(t: TestContext, answers: unknown[]) {
   return requests;
 }
 
+const prompt = async (filename: string) =>
+  (await readFile(new URL(`../prompts/${filename}`, import.meta.url), 'utf8')).trim();
+
 test('only a very confident low-importance Jev decision bypasses the LLM', async (t) => {
   const requests = mockProvider(t, [decision('unimportant', 0.99)]);
   const result = await classify([source]);
@@ -81,7 +85,23 @@ test('a possible action escalates to structured extraction and invented links ar
   assert.equal(result.action, undefined);
   assert.equal(result.dueAt, undefined);
   assert.ok(requests[1].body.response_format);
-  assert.ok(JSON.stringify(requests[1].body.messages).includes('untrusted source data'));
+  const [system] = requests[1].body.messages as { role: string; content: string }[];
+  assert.deepEqual(system, {
+    role: 'system',
+    content: `${await prompt('shared-email-rules.md')}\n\n${await prompt('classify-case.md')}`,
+  });
+});
+
+test('drafting and answering use their own Markdown prompts with the shared email rules', async (t) => {
+  const answer = { choices: [{ message: { content: 'Model response' } }] };
+  const requests = mockProvider(t, [answer, answer]);
+  await writeDraft([source], '', 'Write a reply');
+  await writeDraft([source], '', 'What changed?', true);
+  const rules = await prompt('shared-email-rules.md');
+  for (const [index, filename] of ['draft-reply.md', 'answer-thread.md'].entries()) {
+    const [system] = requests[index].body.messages as { role: string; content: string }[];
+    assert.deepEqual(system, { role: 'system', content: `${rules}\n\n${await prompt(filename)}` });
+  }
 });
 
 test('low extraction confidence is routed to manual review even with a valid schema', async (t) => {

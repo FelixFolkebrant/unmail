@@ -1,6 +1,23 @@
 export const categories = ['updates', 'tasks', 'tracking', 'conversations', 'unimportant'] as const;
 export type Category = (typeof categories)[number];
 export type CaseStatus = 'unseen' | 'seen' | 'open' | 'waiting' | 'completed' | 'resolved' | 'uncertain';
+export interface ClassificationPreview {
+  subject: string;
+  firstPass: {
+    category: Category;
+    categoryProbability: number;
+    categoryScores: Partial<Record<Category, number>>;
+    reply: number;
+    action: number;
+    information: number;
+  };
+  usedExtractionModel: boolean;
+  suggestedCategory: Category;
+  confidence: number;
+  resultingCategory: Category;
+  needsReview: boolean;
+  wouldArchive: boolean;
+}
 export type Page = 'overview' | 'updates' | 'tasks' | 'tracking' | 'conversations' | 'mail' | 'settings';
 export interface Identifier {
   type: string;

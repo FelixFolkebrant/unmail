@@ -161,6 +161,81 @@ const post = (body = {}) => ({
   body: JSON.stringify(body),
 });
 
+test('classification preview uses the selected email and preserves the case, mailbox, and Gmail queue', async (t) => {
+  const { store, gmail, sync } = fixture(t);
+  const base = await api(t, store, gmail, sync);
+  const item = { ...store.case('payment')!, id: 'preview', accountId: 'live', manualCategory: true };
+  const sample = store.messages('demo')[0];
+  const older = {
+    ...sample,
+    id: 'older',
+    subject: 'Older email',
+    receivedAt: '2020-01-01T10:00:00Z',
+    accountId: item.accountId,
+    threadId: raw.threadId,
+  };
+  const latest = { ...older, id: 'latest', subject: 'Latest email', receivedAt: item.updatedAt };
+  store.saveCase(item);
+  store.saveMessage(older);
+  store.saveMessage(latest);
+  store.associate(item.accountId, raw.threadId, item.id);
+  store.queueLabels(item);
+
+  const request = globalThis.fetch;
+  const subjects: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+    if (url.startsWith(base)) return request(url, init);
+    assert.equal(url, 'https://openrouter.ai/api/alpha/decisions');
+    subjects.push(JSON.parse(String(init?.body)).state.email[0].subject);
+    return Response.json({
+      answers: {
+        category: { choice: 'unimportant', confidence: 0.99, probabilities: { unimportant: 0.99 } },
+        reply: { noul: 0.01 },
+        action: { noul: 0.02 },
+        information: { noul: 0.03 },
+      },
+    });
+  });
+
+  const url = `${base}/cases/${item.id}/classification-preview`;
+  const olderResult = await fetch(url, post({ messageId: older.id }));
+  assert.equal(olderResult.status, 200);
+  assert.deepEqual(await olderResult.json(), {
+    subject: older.subject,
+    firstPass: {
+      category: 'unimportant',
+      categoryProbability: 0.99,
+      categoryScores: { unimportant: 0.99 },
+      reply: 0.01,
+      action: 0.02,
+      information: 0.03,
+    },
+    usedExtractionModel: false,
+    suggestedCategory: 'unimportant',
+    confidence: 0.99,
+    resultingCategory: item.category,
+    needsReview: false,
+    wouldArchive: false,
+  });
+  const result = await (await fetch(url, post())).json();
+  assert.equal(result.subject, latest.subject);
+  assert.equal(result.resultingCategory, item.category);
+  assert.equal(result.wouldArchive, false);
+
+  const automatic = { ...item, manualCategory: false };
+  store.saveCase(automatic);
+  const archive = await (await fetch(url, post())).json();
+  assert.equal(archive.resultingCategory, 'unimportant');
+  assert.equal(archive.wouldArchive, true);
+  assert.equal((await fetch(url, post({ messageId: sample.id }))).status, 400);
+  assert.deepEqual(subjects, [older.subject, latest.subject, latest.subject]);
+  assert.deepEqual(store.case(item.id), automatic);
+  assert.deepEqual(store.caseMessages(item), [older, latest]);
+  assert.deepEqual(store.labelJobs('live'), [item.id]);
+  assert.equal(store.historyId('live'), 'old-cursor');
+  assert.deepEqual(store.mailboxErrors('live'), []);
+});
+
 test('the mailbox error log records the failed Gmail request and keeps it after sync recovers', async (t) => {
   const { store, gmail, sync } = fixture(t);
   const base = await api(t, store, gmail, sync);

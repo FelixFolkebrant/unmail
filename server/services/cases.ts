@@ -33,10 +33,19 @@ export type Extraction = Pick<
     confidence: number;
     uncertain: boolean;
   };
-export function ingest(store: Store, mail: Mail, extraction: Extraction): Case {
+export function resolveCaseArrival(store: Store, mail: Mail, extraction: Extraction) {
   const known = store.caseForThread(mail.accountId, mail.threadId);
   const matched = known || findMatch(store.cases(mail.accountId), extraction.identifiers);
   if (matched && new Date(mail.receivedAt).getTime() < new Date(matched.updatedAt).getTime()) {
+    return { matched, keepExisting: true as const, category: matched.category, status: matched.status };
+  }
+  const category = matched?.manualCategory ? matched.category : extraction.category;
+  const status = statusOnArrival(category, mail.outgoing, extraction.uncertain && !matched?.manualCategory);
+  return { matched, keepExisting: false as const, category, status };
+}
+export function ingest(store: Store, mail: Mail, extraction: Extraction): Case {
+  const { matched, keepExisting, category, status } = resolveCaseArrival(store, mail, extraction);
+  if (keepExisting) {
     store.transaction(() => {
       store.saveMessage(mail);
       store.associate(mail.accountId, mail.threadId, matched.id);
@@ -44,8 +53,6 @@ export function ingest(store: Store, mail: Mail, extraction: Extraction): Case {
     });
     return matched;
   }
-  const category = matched?.manualCategory ? matched.category : extraction.category;
-  const status = statusOnArrival(category, mail.outgoing, extraction.uncertain && !matched?.manualCategory);
   const { uncertain: _, ...fields } = extraction;
   const item: Case = {
     id: matched?.id || randomUUID(),

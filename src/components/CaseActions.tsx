@@ -1,9 +1,18 @@
-import { ArrowUpRight, Check, Link2, Mail as MailIcon, MoreHorizontal, RotateCcw } from 'lucide-react';
+import {
+  ArrowUpRight,
+  Check,
+  FlaskConical,
+  Link2,
+  Mail as MailIcon,
+  MoreHorizontal,
+  RotateCcw,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { type Case, categories, categoryLabels, isClosed, type Mail } from '../../shared/types';
 import { api } from '../lib/api';
 import { fullTime, shortDate } from '../lib/format';
 import { ignoreError, useStore } from '../lib/store';
+import { ClassificationPreviewDialog } from './ClassificationPreviewDialog';
 import { MailBody } from './MailBody';
 import { SenderAvatar } from './SenderAvatar';
 import { Button, IconButton, Modal, Popover } from './ui';
@@ -14,14 +23,24 @@ export function gmailThreadUrl(thread: string, email = '') {
 
 export function OriginalEmails({ item, onClose }: { item: Case; onClose: () => void }) {
   const { data } = useStore();
+  const [previewId, setPreviewId] = useState<string>();
   const threads = new Set(data?.associations.filter((a) => a.caseId === item.id).map((a) => a.threadId));
   const messages = data?.messages.filter((m) => threads.has(m.threadId)) || [];
   return (
-    <Modal title="Original emails" onClose={onClose} className="email-modal">
-      {messages.map((m) => (
-        <OriginalMail message={m} key={m.id} />
-      ))}
-    </Modal>
+    <>
+      <Modal title="Original emails" onClose={onClose} className="email-modal">
+        {messages.map((m) => (
+          <OriginalMail message={m} key={m.id} onTry={() => setPreviewId(m.id)} />
+        ))}
+      </Modal>
+      {previewId && (
+        <ClassificationPreviewDialog
+          caseId={item.id}
+          messageId={previewId}
+          onClose={() => setPreviewId(undefined)}
+        />
+      )}
+    </>
   );
 }
 export function FullMailDialog({
@@ -44,7 +63,7 @@ export function FullMailDialog({
   );
 }
 
-function OriginalMail({ message }: { message: Mail }) {
+function OriginalMail({ message, onTry }: { message: Mail; onTry?: () => void }) {
   const { data } = useStore();
   return (
     <article className="original-mail">
@@ -59,6 +78,12 @@ function OriginalMail({ message }: { message: Mail }) {
         {message.fromEmail} → {message.to}
       </p>
       <h3>{message.subject}</h3>
+      {onTry && (
+        <Button variant="ghost" onClick={onTry}>
+          <FlaskConical size={15} />
+          Try on this email
+        </Button>
+      )}
       <MailBody message={message} />
       {message.attachments.map((file) => (
         <a
@@ -251,6 +276,7 @@ export function CaseMenu({ item }: { item: Case }) {
   const { patch, mutate, data, notify } = useStore();
   const [mergeOpen, setMergeOpen] = useState(false);
   const [originalOpen, setOriginalOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const originalThread =
     item.category === 'updates' ? data?.associations.find((a) => a.caseId === item.id)?.threadId : undefined;
   return (
@@ -325,6 +351,17 @@ export function CaseMenu({ item }: { item: Case }) {
               Reclassify with AI
             </button>
           )}
+          <button
+            type="button"
+            data-close
+            onClick={(event) => {
+              event.currentTarget.closest('.popover-wrap')?.querySelector('button')?.focus();
+              setPreviewOpen(true);
+            }}
+          >
+            <FlaskConical size={15} />
+            Try classification
+          </button>
           {isClosed(item) && (
             <button
               type="button"
@@ -345,6 +382,7 @@ export function CaseMenu({ item }: { item: Case }) {
       </Popover>
       {mergeOpen && <MergeDialog item={item} onClose={() => setMergeOpen(false)} />}
       {originalOpen && <OriginalEmails item={item} onClose={() => setOriginalOpen(false)} />}
+      {previewOpen && <ClassificationPreviewDialog caseId={item.id} onClose={() => setPreviewOpen(false)} />}
     </>
   );
 }
