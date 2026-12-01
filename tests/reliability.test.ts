@@ -342,6 +342,63 @@ test('opening a legacy message retrieves its attachment-backed HTML once without
   assert.deepEqual(bootstrap.messages, [{ ...legacy, labels: ['updated'] }]);
 });
 
+test('sync refreshes cached attachment lists once and preserves real file links', async (t) => {
+  const { store, gmail, sync } = fixture(t);
+  const legacy = {
+    ...store.messages('demo')[0],
+    id: raw.id,
+    accountId: 'live',
+    threadId: raw.threadId,
+    attachments: [
+      { id: `${raw.id}-0`, name: 'noname', mimeType: 'image/png', size: 20, gmailAttachmentId: 'footer' },
+      { id: `${raw.id}-1`, name: 'notes.txt', mimeType: 'text/plain', size: 5 },
+    ],
+  };
+  const htmlBody = '<p>Cached original</p>';
+  store.saveMessage({ ...legacy, htmlBody });
+  const calls = t.mock.method(gmail, 'call', async (_account: string, path: string) => {
+    if (path.startsWith('history?')) return { historyId: 'new-cursor' };
+    assert.equal(path, `messages/${raw.id}?format=full`);
+    return {
+      ...raw,
+      payload: {
+        mimeType: 'multipart/mixed',
+        parts: [
+          {
+            filename: 'noname',
+            mimeType: 'image/png',
+            headers: [{ name: 'Content-Disposition', value: 'inline' }],
+            body: { attachmentId: 'footer', size: 20 },
+          },
+          {
+            filename: 'notes.txt',
+            mimeType: 'text/plain',
+            headers: [{ name: 'Content-Disposition', value: 'attachment' }],
+            body: { data: Buffer.from('Hello').toString('base64url'), size: 5 },
+          },
+        ],
+      },
+    };
+  });
+  assert.deepEqual(await sync.sync('live'), { imported: 0 });
+  assert.deepEqual(await sync.sync('live'), { imported: 0 });
+  assert.deepEqual(store.message('live', raw.id), {
+    ...legacy,
+    attachments: [legacy.attachments[1]],
+    attachmentsChecked: true,
+  });
+  assert.equal(store.messageHtml('live', raw.id), htmlBody);
+  assert.equal(calls.mock.calls.filter(({ arguments: [, path] }) => path.endsWith('?format=full')).length, 1);
+
+  const base = await api(t, store, gmail, sync);
+  const url = `${base}/accounts/live/messages/${raw.id}/attachments`;
+  assert.equal((await fetch(`${url}/${legacy.attachments[0].id}`)).status, 404);
+  const response = await fetch(`${url}/${legacy.attachments[1].id}`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-disposition') || '', /^attachment; filename="?notes\.txt"?$/);
+  assert.equal(await response.text(), 'Hello');
+});
+
 test('missing Gmail credentials prevent category changes, merges and merge undo', async (t) => {
   const { store, gmail, sync } = fixture(t);
   const first = { ...store.case('payment')!, id: 'first', accountId: 'live' };

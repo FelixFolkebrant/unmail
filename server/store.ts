@@ -180,6 +180,13 @@ export class Store {
   saveMessageHtml(accountId: string, id: string, html: string) {
     this.db.prepare('UPDATE messages SET html_body=? WHERE account_id=? AND id=?').run(html, accountId, id);
   }
+  saveMessageAttachments(accountId: string, id: string, attachments: Mail['attachments']) {
+    this.db
+      .prepare(
+        "UPDATE messages SET data=json_set(data,'$.attachments',json(?),'$.attachmentsChecked',json('true')) WHERE account_id=? AND id=?",
+      )
+      .run(JSON.stringify(attachments), accountId, id);
+  }
   saveMessage({ htmlBody, ...mail }: Mail & { htmlBody?: string }) {
     this.db
       .prepare(

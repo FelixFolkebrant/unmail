@@ -329,3 +329,73 @@ test('HTML-only Gmail bodies produce readable text and ignore attached HTML docu
   assert.equal(parsed.body, 'Hej & tack!\nOrder: 134');
   assert.equal(parsed.htmlBody, html);
 });
+
+test('Gmail attachment lists exclude MIME resources embedded in the message body', () => {
+  const parsed = parseGmailMessage(
+    {
+      id: 'mail',
+      threadId: 'thread',
+      snippet: 'Preview',
+      internalDate: '1795000000000',
+      payload: {
+        mimeType: 'multipart/mixed',
+        parts: [
+          {
+            mimeType: 'multipart/related',
+            headers: [{ name: 'Content-Type', value: 'multipart/related; start="<body@example.com>"' }],
+            parts: [
+              { filename: 'logo.png', mimeType: 'image/png', body: { attachmentId: 'logo' } },
+              {
+                mimeType: 'text/html',
+                headers: [{ name: 'Content-ID', value: '<body@example.com>' }],
+                body: {
+                  data: Buffer.from('<p>See the files.</p><img src="cid:signature@example.com">').toString(
+                    'base64url',
+                  ),
+                },
+              },
+            ],
+          },
+          {
+            filename: 'footer.png',
+            mimeType: 'image/png',
+            headers: [{ name: 'Content-Disposition', value: ' Inline; filename="footer.png"' }],
+            body: { attachmentId: 'footer' },
+          },
+          {
+            filename: 'signature.png',
+            mimeType: 'image/png',
+            headers: [{ name: 'Content-ID', value: '<signature@example.com>' }],
+            body: { attachmentId: 'signature' },
+          },
+          {
+            filename: 'noname',
+            mimeType: 'image/png',
+            headers: [
+              { name: 'Content-Disposition', value: 'attachment' },
+              { name: 'Content-ID', value: '<signature@example.com>' },
+            ],
+            body: { attachmentId: 'photo' },
+          },
+          { filename: 'brief.pdf', mimeType: 'application/pdf', body: { attachmentId: 'brief' } },
+          {
+            mimeType: 'application/octet-stream',
+            headers: [{ name: 'Content-Disposition', value: 'attachment' }],
+            body: { attachmentId: 'unnamed-file' },
+          },
+        ],
+      },
+    },
+    'live',
+    'felix@example.com',
+  );
+  assert.equal(parsed.attachmentsChecked, true);
+  assert.deepEqual(
+    parsed.attachments.map(({ id, name, gmailAttachmentId }) => [id, name, gmailAttachmentId]),
+    [
+      ['mail-3', 'noname', 'photo'],
+      ['mail-4', 'brief.pdf', 'brief'],
+      ['mail-unnamed-5', 'Attachment', 'unnamed-file'],
+    ],
+  );
+});

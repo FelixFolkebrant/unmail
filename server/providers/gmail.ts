@@ -90,6 +90,19 @@ export class Gmail {
     );
     return decodeBody(part, attachment.data).trim();
   }
+  async attachmentData(accountId: string, id: string, file: Mail['attachments'][number]) {
+    if (file.gmailAttachmentId) {
+      const { data } = await this.call<{ data: string }>(
+        accountId,
+        `messages/${encodeURIComponent(id)}/attachments/${encodeURIComponent(file.gmailAttachmentId)}`,
+      );
+      return Buffer.from(data, 'base64url');
+    }
+    const raw = await this.message(accountId, id);
+    const data = messageAttachments(raw).find(({ file: candidate }) => candidate.id === file.id)?.part.body
+      ?.data;
+    return data === undefined ? undefined : Buffer.from(data, 'base64url');
+  }
   async labels(accountId: string) {
     return (await this.call<{ labels: { id: string; name: string }[] }>(accountId, 'labels')).labels;
   }
@@ -182,6 +195,14 @@ export class Gmail {
 }
 const header = (payload: GmailPayload, name: string) =>
   payload.headers?.find((h) => h.name.toLowerCase() === name)?.value || '';
+const disposition = (part: GmailPayload) =>
+  header(part, 'content-disposition').split(';', 1)[0].trim().toLowerCase();
+
+function relatedRoot(payload: GmailPayload) {
+  const parts = payload.parts || [];
+  const start = header(payload, 'content-type').match(/;\s*start\s*=\s*"?([^";\s]+)/i)?.[1];
+  return (start && parts.find((part) => header(part, 'content-id').trim() === start)) || parts[0];
+}
 
 function decodeBody(part: GmailPayload, data: string) {
   const bytes = Buffer.from(data, 'base64url');
@@ -198,13 +219,12 @@ function decodeBody(part: GmailPayload, data: string) {
 
 function messageBodyParts(payload: GmailPayload, type: string): GmailPayload[] {
   const mimeType = payload.mimeType?.toLowerCase();
-  if (payload.filename || /^\s*attachment\b/i.test(header(payload, 'content-disposition'))) return [];
+  if (payload.filename || disposition(payload) === 'attachment') return [];
   if (mimeType === type && (payload.body?.data || payload.body?.attachmentId)) return [payload];
   if (mimeType === 'message/rfc822') return [];
   const parts = payload.parts || [];
   if (mimeType === 'multipart/related') {
-    const start = header(payload, 'content-type').match(/;\s*start\s*=\s*"?([^";\s]+)/i)?.[1];
-    const root = (start && parts.find((part) => header(part, 'content-id').trim() === start)) || parts[0];
+    const root = relatedRoot(payload);
     return root ? messageBodyParts(root, type) : [];
   }
   const bodies = parts.map((part) => messageBodyParts(part, type)).filter((body) => body.length);
@@ -215,8 +235,48 @@ const toText = compile({
   wordwrap: false,
   selectors: ['style', 'script', 'head', 'img'].map((selector) => ({ selector, format: 'skip' })),
 });
-function attachmentParts(payload: GmailPayload): GmailPayload[] {
-  return [...(payload.filename ? [payload] : []), ...(payload.parts || []).flatMap(attachmentParts)];
+function attachmentParts(
+  part: GmailPayload,
+  related = false,
+): { part: GmailPayload; related: boolean; disposition: string }[] {
+  const kind = disposition(part);
+  const root = part.mimeType?.toLowerCase() === 'multipart/related' ? relatedRoot(part) : undefined;
+  return [
+    ...(part.filename || kind === 'attachment' ? [{ part, related, disposition: kind }] : []),
+    ...(part.parts || []).flatMap((child) => attachmentParts(child, related || (!!root && child !== root))),
+  ];
+}
+
+function messageAttachments(raw: GmailMessage, html?: string) {
+  const refs = new Set(
+    Array.from(html?.matchAll(/\bcid:([^\s"'<>()]+)/gi) ?? [], ([, id]) => id.toLowerCase()),
+  );
+  let named = 0;
+  return attachmentParts(raw.payload).flatMap(({ part, related, disposition }, index) => {
+    // Keep the original attachment IDs for named files when older mail is refreshed.
+    const id = `${raw.id}-${part.filename ? named++ : `unnamed-${index}`}`;
+    const contentId = header(part, 'content-id').trim().replace(/^<|>$/g, '').toLowerCase();
+    if (disposition !== 'attachment' && (disposition === 'inline' || related || refs.has(contentId)))
+      return [];
+    return [
+      {
+        part,
+        file: {
+          id,
+          name: part.filename || 'Attachment',
+          size: part.body?.size || 0,
+          mimeType: part.mimeType || 'application/octet-stream',
+          gmailAttachmentId: part.body?.attachmentId,
+        },
+      },
+    ];
+  });
+}
+
+export function parseGmailAttachments(raw: GmailMessage, html?: string): Mail['attachments'] {
+  const [part] = html === undefined ? messageBodyParts(raw.payload, 'text/html') : [];
+  const body = part?.body?.data ? decodeBody(part, part.body.data) : html;
+  return messageAttachments(raw, body).map(({ file }) => file);
 }
 export function parseGmailMessage(
   raw: GmailMessage,
@@ -253,12 +313,7 @@ export function parseGmailMessage(
     inInbox: Boolean(raw.labelIds?.includes('INBOX')),
     labels: raw.labelIds || [],
     messageId: header(raw.payload, 'message-id'),
-    attachments: attachmentParts(raw.payload).map((part, i) => ({
-      id: `${raw.id}-${i}`,
-      name: part.filename || 'Attachment',
-      size: part.body?.size || 0,
-      mimeType: part.mimeType || 'application/octet-stream',
-      gmailAttachmentId: part.body?.attachmentId,
-    })),
+    attachments: parseGmailAttachments(raw, htmlBody),
+    attachmentsChecked: true,
   };
 }
