@@ -19,7 +19,6 @@
 .conversation-list-tools {
   position: relative;
   z-index: 4;
-  padding: 10px 12px 0;
 }
 .conversation-banner {
   --art-shade: linear-gradient(90deg, --alpha(var(--color-brand) / 55%), --alpha(var(--color-brand) / 25%));
@@ -28,8 +27,7 @@
   justify-content: space-between;
   gap: 6px;
   min-height: 66px;
-  padding: 8px 10px 8px 13px;
-  border-radius: var(--radius-control);
+  padding: 18px 22px 8px 25px;
 }
 .conversation-banner h1 {
   font: 600 31px / 1 var(--font-display);
@@ -37,6 +35,7 @@
 }
 .conversation-list .tabs {
   gap: clamp(8px, 1.15vw, 18px);
+  margin: 0 12px;
 }
 .conversation-list .tabs button {
   font-size: 12px;

@@ -188,6 +188,7 @@ export function ConversationThread({
               <Check size={16} />
               <span>{done ? 'Reopen' : 'Mark done'}</span>
             </Button>
+            <CaseMenu item={item} />
             <IconButton
               label="Toggle context"
               className="context-toggle"
@@ -196,7 +197,6 @@ export function ConversationThread({
             >
               <PanelRight size={18} />
             </IconButton>
-            <CaseMenu item={item} />
           </div>
         </header>
         <div className="thread-scroll" ref={scrollRef}>

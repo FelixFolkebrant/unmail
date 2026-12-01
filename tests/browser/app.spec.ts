@@ -607,7 +607,7 @@ test('Updates use the full reading pane and offer an overlay when an email overf
   await expect(panel.getByText('View original email', { exact: true })).toHaveCount(0);
   const actions = panel.getByRole('button', { name: 'Case actions' });
   await actions.click();
-  const original = panel.getByRole('link', { name: 'View original email in Gmail' });
+  const original = page.getByRole('menuitem', { name: 'View original email in Gmail' });
   await expect(original).toHaveAttribute(
     'href',
     `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(email)}#all/${threadId!}`,
@@ -703,43 +703,68 @@ test('uncertain mail can be classified and unimportant mail stays searchable', a
   ).toHaveValue('updates');
 });
 
-test('case actions moves cases through a category submenu', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test('case actions opens a flyout beside the parent menu with keyboard and hover support', async ({
+  page,
+}) => {
   await page.goto('/#tasks/payment');
   const actions = page.getByRole('button', { name: 'Case actions' });
-  const moveTo = page.getByRole('button', { name: 'Move to', exact: true });
-  const destinations = page.getByRole('group', { name: 'Move to' });
-  const back = destinations.getByRole('button', { name: 'Move to, back to case actions' });
+  const menu = page.getByRole('menu', { name: 'Case actions' });
+  const moveTo = menu.getByRole('menuitem', { name: 'Move to', exact: true });
+  const destinations = page.getByRole('menu', { name: 'Move to' });
 
-  await actions.click();
+  await actions.press('Enter');
+  await expect(moveTo).toBeFocused();
   await expect(destinations).toBeHidden();
-  await moveTo.press('Enter');
-  await expect(back).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(destinations.getByRole('menuitemradio', { name: 'Conversations' })).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(moveTo).toBeFocused();
+  await expect(destinations).toBeHidden();
+
+  await moveTo.hover();
+  await expect(destinations).toBeVisible();
+  const parent = (await menu.boundingBox())!;
+  const flyout = (await destinations.boundingBox())!;
+  expect(flyout.x).toBeGreaterThanOrEqual(8);
+  expect(flyout.x + flyout.width).toBeLessThan(parent.x);
+  const tracking = destinations.getByRole('menuitemradio', { name: 'Tracking' });
+  await tracking.hover();
+  await expect(tracking).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(actions).toBeFocused();
+  await expect(menu).toBeHidden();
+});
+
+test('case actions expands destinations in place on mobile and can move a case', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#tasks/payment');
+  const menu = page.getByRole('menu', { name: 'Case actions' });
+  const moveTo = menu.getByRole('menuitem', { name: 'Move to', exact: true });
+  const destinations = menu.getByRole('group', { name: 'Move to' });
+  const merge = menu.getByRole('menuitem', { name: 'Merge with another case' });
+
+  await page.getByRole('button', { name: 'Case actions' }).click();
+  await expect(destinations).toBeHidden();
+  await moveTo.click();
+  await expect(moveTo).toHaveAttribute('aria-expanded', 'true');
+  await expect(merge).toBeInViewport();
   for (const [label, icon] of [
-    ['Updates', 'pantheon/updates'],
+    ['Conversations', 'pantheon/conversations'],
     ['Tasks', 'pantheon/tasks'],
     ['Tracking', 'pantheon/tracking'],
-    ['Conversations', 'pantheon/conversations'],
-    ['Unimportant', 'archive'],
+    ['Updates', 'pantheon/updates'],
+    ['Unimportant Remove from inbox', 'archive'],
   ]) {
-    const option = destinations.getByRole('button', { name: label, exact: true });
-    await expect(option).toHaveAttribute('aria-pressed', String(label === 'Tasks'));
+    const option = destinations.getByRole('menuitemradio', { name: label, exact: true });
+    await expect(option).toHaveAttribute('aria-checked', String(label === 'Tasks'));
     const iconUrl = new URL(`/icons/${icon}.svg`, page.url());
     await expect(option.locator('.interface-icon')).toHaveCSS('mask-image', `url("${iconUrl}")`);
   }
-  await page.keyboard.press('Escape');
-  await expect(moveTo).toBeFocused();
+  await moveTo.click();
   await expect(destinations).toBeHidden();
-  await page.keyboard.press('Escape');
-  await expect(actions).toBeFocused();
-  await expect(actions).toHaveAttribute('aria-expanded', 'false');
-
-  await actions.click();
   await moveTo.click();
-  await back.click();
-  await expect(moveTo).toBeFocused();
-  await moveTo.click();
-  await destinations.getByRole('button', { name: 'Tracking', exact: true }).click();
+  await destinations.getByRole('menuitemradio', { name: 'Tracking', exact: true }).click();
+  await expect(menu).toBeHidden();
   await expect(page.getByText('Moved to Tracking', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(
@@ -750,7 +775,7 @@ test('case actions moves cases through a category submenu', async ({ page }) => 
 test('cases merge reversibly and search finds closed cases', async ({ page, request }) => {
   await page.goto('/#tasks/payment');
   await page.getByRole('button', { name: 'Case actions' }).click();
-  await page.getByRole('button', { name: 'Merge with another case' }).click();
+  await page.getByRole('menuitem', { name: 'Merge with another case' }).click();
   await page.getByRole('textbox', { name: 'Search cases to merge' }).fill('November invoice');
   await page.getByRole('radio').check();
   await page.getByRole('button', { name: 'Merge cases', exact: true }).click();
