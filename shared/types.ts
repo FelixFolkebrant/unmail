@@ -91,6 +91,17 @@ export interface Mail {
   attachments: (Document & { gmailAttachmentId?: string })[];
   attachmentsChecked?: true;
 }
+export interface SavedContact {
+  emails: string[];
+  name?: string;
+  organizations: { company?: string; title?: string }[];
+  phones: string[];
+  websites: string[];
+}
+export interface ContactDirectory {
+  saved: SavedContact[];
+  photos: Record<string, string>;
+}
 export interface Tracking {
   stage: string;
   stages: string[];
@@ -171,6 +182,7 @@ export interface Bootstrap {
   associations: { threadId: string; caseId: string }[];
   merges: Merge[];
   projects: Project[];
+  contactNames?: Record<string, string>;
   mailboxError?: Pick<MailboxError, 'id' | 'summary' | 'lastSeenAt' | 'attempts'>;
   config: { google: boolean; openrouter: boolean; development: boolean };
 }

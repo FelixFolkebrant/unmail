@@ -34,11 +34,40 @@
   letter-spacing: -0.02em;
 }
 .conversation-list .tabs {
-  gap: clamp(8px, 1.15vw, 18px);
+  flex-wrap: wrap;
+  gap: 0 clamp(8px, 1vw, 12px);
   margin: 0 12px;
 }
 .conversation-list .tabs button {
   font-size: 12px;
+}
+.contact-search {
+  padding-inline-start: 34px;
+}
+dialog.contact-dialog {
+  width: min(580px, calc(100vw - 32px));
+  padding: 0;
+  background: var(--color-paper);
+}
+.contact-dialog .modal-title {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  margin: 0;
+  padding: 16px 20px;
+  background: var(--color-conversation-soft);
+  border-bottom: 1px solid var(--color-line);
+}
+.contact-dialog .modal-title h2 {
+  min-width: 0;
+  font: 600 21px / 1.25 var(--font-sans);
+}
+.contact-dialog :is(dl, dd, ul) {
+  margin: 0;
+}
+.contact-dialog ul {
+  padding: 0;
+  list-style: none;
 }
 .conversation-rows,
 .conversation-preview {
@@ -731,11 +760,8 @@
     flex: 1;
     border-right: 0;
   }
-  .conversation-list .tabs {
-    flex-wrap: wrap;
-    row-gap: 0;
-  }
-  .conversation-thread {
+  .conversation-thread,
+  .contacts-selected .conversation-context {
     display: none;
   }
   .thread-selected .conversation-list {

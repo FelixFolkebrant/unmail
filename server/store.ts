@@ -26,6 +26,7 @@ export class Store {
       CREATE INDEX IF NOT EXISTS cases_account ON cases(account_id);
       CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, data TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS projects_account ON projects(account_id);
+      CREATE TABLE IF NOT EXISTS contact_names (account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, email TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY(account_id, email));
       CREATE TABLE IF NOT EXISTS messages (id TEXT NOT NULL, account_id TEXT NOT NULL, thread_id TEXT NOT NULL, data TEXT NOT NULL, html_body TEXT, PRIMARY KEY(account_id,id));
       CREATE INDEX IF NOT EXISTS messages_thread ON messages(account_id,thread_id);
       CREATE TABLE IF NOT EXISTS associations (account_id TEXT NOT NULL, thread_id TEXT NOT NULL, case_id TEXT NOT NULL, PRIMARY KEY(account_id,thread_id));
@@ -160,6 +161,18 @@ export class Store {
     this.db
       .prepare('INSERT INTO projects VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data')
       .run(project.id, project.accountId, JSON.stringify(project));
+  }
+  contactNames(accountId: string): Record<string, string> {
+    const rows = this.db.prepare('SELECT email, name FROM contact_names WHERE account_id=?').all(accountId);
+    return Object.fromEntries(rows.map(({ email, name }) => [String(email), String(name)]));
+  }
+  saveContactName(accountId: string, emails: string[], name: string) {
+    const upsert = this.db.prepare(
+      'INSERT INTO contact_names(account_id,email,name) VALUES(?,?,?) ON CONFLICT(account_id,email) DO UPDATE SET name=excluded.name',
+    );
+    this.transaction(() => {
+      for (const email of emails) upsert.run(accountId, email, name);
+    });
   }
   cases(accountId: string): Case[] {
     return this.db

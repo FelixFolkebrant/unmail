@@ -68,6 +68,152 @@ async function useConversation(
   return data;
 }
 
+test('contacts include outgoing recipients and combine saved aliases across open and closed conversations', async ({
+  page,
+}) => {
+  const file = { id: 'key', name: 'agenda.pdf', mimeType: 'application/pdf', size: 42 };
+  const data = await useConversation(
+    page,
+    [
+      { threadId: 'old-thread', fromEmail: 'sarah.home@example.com', subject: 'Initial interview' },
+      { subject: 'Interview agenda', attachments: [file] },
+      {
+        from: 'Felix',
+        fromEmail: 'felix@example.com',
+        outgoing: true,
+        to: 'Guests: "Rivera, Ana" <ana@example.com>, Sarah <SARAH@example.com>, felix@example.com;',
+        subject: 'Confirming the agenda',
+      },
+    ],
+    { status: 'waiting' },
+    false,
+    (data) => {
+      const [current] = data.cases;
+      data.account.senderPhotoSources = ['contacts'];
+      data.cases.push({ ...current, id: 'old', title: 'Initial interview', status: 'resolved' });
+      data.associations.push({ caseId: 'old', threadId: 'old-thread' });
+      data.projects.push({
+        id: 'interviews',
+        name: 'Interviews',
+        accountId: data.account.id,
+        folders: [],
+        threadIds: ['test-thread', 'old-thread'],
+      });
+    },
+  );
+  await page.route('**/sender-photos', (route) => route.fulfill({ json: {} }));
+  await page.route('**/contact-name', (route) => {
+    expect(route.request().method()).toBe('PATCH');
+    const { name, emails } = route.request().postDataJSON();
+    expect(emails).toEqual(['sarah@example.com', 'sarah.home@example.com']);
+    data.contactNames = Object.fromEntries(emails.map((email: string) => [email, name]));
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.route('**/contact-directory', (route) =>
+    route.fulfill({
+      json: {
+        saved: [
+          {
+            name: 'Sarah Mitchell',
+            emails: ['sarah@example.com', 'sarah.home@example.com'],
+            organizations: [{ company: 'Example Studio', title: 'Creative Director' }],
+            phones: ['+46 70 555 01 00'],
+            websites: ['https://example.com/'],
+          },
+        ],
+        photos: {},
+      },
+    }),
+  );
+
+  await page.goto('/#conversations/sarah');
+  const reader = page.getByRole('region', { name: 'Confirm your second interview' });
+  await expect(reader).toBeVisible();
+  const listPane = page.locator('.conversation-list');
+  const originalWidth = (await listPane.boundingBox())!.width;
+  await page.getByRole('tab', { name: 'Contacts' }).click();
+  const list = listPane.getByRole('list', { name: 'Contacts', exact: true });
+  const search = page.getByRole('searchbox', { name: 'Search contacts' });
+  await expect(list.getByRole('listitem')).toHaveText([
+    /Rivera, Ana.*ana@example.com/,
+    /Sarah Mitchell.*sarah@example.com/,
+  ]);
+  expect((await listPane.boundingBox())!.width).toBe(originalWidth);
+  await expect(reader).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Conversation context' })).toBeVisible();
+  await search.fill('ANA RIVERA');
+  const ana = list.getByRole('listitem');
+  await expect(ana).toHaveCount(1);
+  const compose = ana.getByRole('link', { name: 'Write new mail to Rivera, Ana' });
+  await expect(compose.locator('svg')).toHaveClass(/lucide-mail-plus/);
+  const gmail = new URL((await compose.getAttribute('href'))!);
+  expect(gmail.origin).toBe('https://mail.google.com');
+  expect(gmail.searchParams.get('view')).toBe('cm');
+  expect(gmail.searchParams.get('to')).toBe('ana@example.com');
+  expect(gmail.searchParams.get('authuser')).toBe('felix@example.com');
+  await page.context().route('https://mail.google.com/**', (route) => route.fulfill({ body: 'Gmail' }));
+  const [gmailTab] = await Promise.all([page.waitForEvent('popup'), compose.click()]);
+  await expect(gmailTab).toHaveURL(gmail.href);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await gmailTab.close();
+
+  await search.fill('nobody');
+  await expect(page.getByText('No matching contacts')).toBeVisible();
+  await search.fill('sarah.home@example.com');
+  await expect(list.getByRole('listitem')).toHaveCount(1);
+
+  const viewContact = list.getByRole('button', { name: 'View contact for Sarah Mitchell' });
+  const dialog = page.getByRole('dialog', { name: 'Sarah Mitchell' });
+  await viewContact.click();
+  await expect(dialog.getByRole('heading', { name: 'Open conversations' })).toBeInViewport();
+  await dialog.getByRole('button', { name: 'Close dialog' }).click();
+  await expect(dialog).toBeHidden();
+  await page.setViewportSize({ width: 850, height: 700 });
+  await expect(reader).toBeVisible();
+  await expect(viewContact).toBeInViewport({ ratio: 1 });
+
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(reader).toBeHidden();
+  await expect(page.getByRole('complementary', { name: 'Conversation context' })).toBeHidden();
+  await viewContact.getByText('Sarah Mitchell', { exact: true }).click();
+  await expect(dialog.getByRole('list', { name: 'Email addresses' })).toContainText('sarah.home@example.com');
+  await expect(dialog.getByText('Creative Director · Example Studio')).toBeVisible();
+  await expect(dialog.getByText('+46 70 555 01 00')).toBeVisible();
+  await expect(dialog.getByRole('link', { name: 'https://example.com/' })).toBeVisible();
+  await expect(dialog.getByText('Confirming the agenda')).toBeVisible();
+  await expect(dialog.getByText('Sent by you', { exact: false })).toBeVisible();
+  await expect(dialog.getByText('Waiting for reply')).toBeVisible();
+  await expect(dialog.getByText('First seen')).toBeVisible();
+  await expect(dialog.getByRole('link', { name: 'Interviews' })).toHaveCount(1);
+  await expect(dialog.getByRole('link', { name: 'agenda.pdf' })).toHaveAttribute('download', 'agenda.pdf');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(viewContact).toBeFocused();
+
+  await viewContact.press('Enter');
+  await dialog.getByRole('button', { name: 'Rename' }).click();
+  const nameInput = dialog.getByRole('textbox', { name: 'Contact name' });
+  await expect(nameInput).toBeFocused();
+  await expect(nameInput).toHaveValue('Sarah Mitchell');
+  await nameInput.fill('Sam Mitchell');
+  await dialog.getByRole('button', { name: 'Save name' }).click();
+  const renamedDialog = page.getByRole('dialog', { name: 'Sam Mitchell' });
+  await expect(renamedDialog).toBeVisible();
+  await renamedDialog.getByRole('button', { name: 'Close dialog' }).click();
+  await page.goto('/#conversations');
+  await page.reload();
+  await page.getByRole('tab', { name: 'Contacts' }).click();
+  await search.fill('Sam Mitchell');
+  await list.getByRole('button', { name: 'View contact for Sam Mitchell' }).click();
+  await renamedDialog.getByRole('button', { name: 'Initial interview' }).click();
+  await expect(renamedDialog).toBeHidden();
+  await expect(page).toHaveURL(/#conversations\/old$/);
+  await expect(
+    page.getByRole('heading', { name: 'Initial interview', exact: true }).filter({ visible: true }),
+  ).toBeVisible();
+});
+
 test('anchors message actions to their trigger and links to Gmail', async ({ page }) => {
   await useConversation(page, [{ body: 'Hello' }, { body: 'Reply', outgoing: true }], undefined, false);
   await page.goto('/#conversations/sarah');

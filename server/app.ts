@@ -58,6 +58,7 @@ export function createApp(store: Store, gmail: Gmail, sync: SyncService) {
       associations: store.associations(account.id),
       merges: store.merges(account.id),
       projects: store.projects(account.id),
+      contactNames: store.contactNames(account.id),
       mailboxError: error && {
         id: error.id,
         summary: error.summary,
