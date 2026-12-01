@@ -8,6 +8,7 @@ import {
   isSnoozed,
 } from '../../shared/types';
 import updateThumbnail from '../assets/art/update-thumbnail.webp';
+import { ProjectTags } from '../components/ProjectTags';
 import { OverviewSearch } from '../components/SearchDialog';
 import {
   TrackingHistory,
@@ -45,6 +46,7 @@ function UncertainRow({ item }: { item: Case }) {
       <div className="uncertain-sender">
         <small>{item.who}</small>
         <h3>{item.title}</h3>
+        <ProjectTags caseId={item.id} />
       </div>
       <p>{item.summary}</p>
       <time dateTime={item.updatedAt}>{relative(item.updatedAt)}</time>
@@ -142,6 +144,7 @@ export function Overview() {
                       <strong>{contactName || item.title}</strong>
                       {contactName && <span className="correspondent-subject">{item.title}</span>}
                       {excerpt && <small>{excerpt}</small>}
+                      <ProjectTags caseId={item.id} />
                     </span>
                     <small
                       className="conversation-status"
@@ -181,6 +184,7 @@ export function Overview() {
                             </small>
                             <TrackingStatus item={item} />
                           </span>
+                          <ProjectTags caseId={item.id} />
                         </span>
                         <TrackingHistory item={item} />
                       </button>
@@ -206,6 +210,7 @@ export function Overview() {
                         <span>
                           <strong className={complete ? 'text-muted' : undefined}>{item.title}</strong>
                           <small>{item.who}</small>
+                          <ProjectTags caseId={item.id} />
                         </span>
                         {item.dueAt && <time dateTime={item.dueAt}>{due(item.dueAt)}</time>}
                       </button>
@@ -231,6 +236,7 @@ export function Overview() {
                       </span>
                       <strong>{item.title}</strong>
                       <p>{item.summary}</p>
+                      <ProjectTags caseId={item.id} />
                     </button>
                     <CheckBox
                       className="digest-acknowledge"

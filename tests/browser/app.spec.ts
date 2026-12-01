@@ -262,7 +262,7 @@ test('case views share a toolbar with a count, sort, filter, and history', async
       await expect(list.locator('.list-tools').getByText('1 task', { exact: true })).toBeVisible();
     }
     if (view === 'tracking') {
-      await list.getByRole('checkbox', { name: 'Job applications only' }).check();
+      await list.getByPlaceholder('Filter items…').fill('Northstar');
       await expect(toolbar.getByText('1 item', { exact: true })).toBeVisible();
       await expect(list.locator('.tracking-row')).toContainText('Application: Northstar');
     }
@@ -717,6 +717,7 @@ test('case actions opens a flyout beside the parent menu with keyboard and hover
   await expect(destinations).toBeHidden();
   await page.keyboard.press('ArrowRight');
   await expect(destinations.getByRole('menuitemradio', { name: 'Conversations' })).toBeFocused();
+  await expect(menu.getByRole('menuitem', { name: 'Manage projects' })).toBeVisible();
   await page.keyboard.press('ArrowLeft');
   await expect(moveTo).toBeFocused();
   await expect(destinations).toBeHidden();

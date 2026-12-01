@@ -5,6 +5,7 @@ import type { Case } from '../../shared/types';
 import { isClosed, isSnoozed } from '../../shared/types';
 import { CaseMenu, OriginalButton, SnoozeDialog } from '../components/CaseActions';
 import { MailBody } from '../components/MailBody';
+import { ProjectTags } from '../components/ProjectTags';
 import {
   Button,
   ButtonLink,
@@ -79,6 +80,7 @@ function TaskRow({
           {item.who}
           {item.context && ` · ${item.context}`}
         </p>
+        <ProjectTags caseId={item.id} />
         <div className="mt-[9px] flex items-center justify-between gap-row text-[12px] text-muted compact:flex-wrap compact:gap-[4px] mobile:flex-nowrap">
           <span className={clsx(!complete && needsAttention(item) && 'text-warning')}>
             {isSnoozed(item)
@@ -108,6 +110,7 @@ function TaskDetail({ item, onToggle }: { item: Case; onToggle: () => void }) {
         <CaseMenu item={item} />
       </div>
       <h2>{item.title}</h2>
+      <ProjectTags caseId={item.id} />
       {!complete && item.dueAt && (
         <div className={clsx('status-banner', { attention: needsAttention(item) })}>
           <span>{overdue(item.dueAt) ? '!' : '◷'}</span>
@@ -190,7 +193,12 @@ export function Tasks() {
     sort,
   );
   const items = showHistory ? activeItems : [...activeItems, ...retainedCasesFor(filtered)];
-  const selected = items.find((i) => i.id === selectedId) || items[0];
+  const selected =
+    items.find((i) => i.id === selectedId) ||
+    (!showHistory &&
+      !filters.snoozed &&
+      filtered.find((item) => item.id === selectedId && isSnoozed(item))) ||
+    items[0];
   const attentionCount = !showHistory && sort === 'priority' ? activeItems.filter(needsAttention).length : 0;
   return (
     <main className="workspace">

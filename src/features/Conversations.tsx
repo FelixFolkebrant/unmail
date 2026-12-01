@@ -1,6 +1,7 @@
 import { MoreHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { isClosed } from '../../shared/types';
+import { ProjectTags } from '../components/ProjectTags';
 import { Button, Empty, IconButton, Popover, Tabs } from '../components/ui';
 import { relative } from '../lib/format';
 import { useCaseTab } from '../lib/navigation';
@@ -130,6 +131,7 @@ export function Conversations() {
                     </div>
                     {contactName && <h3>{item.title}</h3>}
                     {excerpt && <p>{excerpt}</p>}
+                    <ProjectTags caseId={item.id} />
                   </div>
                 </button>
               ))

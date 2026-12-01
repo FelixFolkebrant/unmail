@@ -18,7 +18,43 @@ export interface ClassificationPreview {
   needsReview: boolean;
   wouldArchive: boolean;
 }
-export type Page = 'overview' | 'updates' | 'tasks' | 'tracking' | 'conversations' | 'mail' | 'settings';
+export type Page =
+  | 'overview'
+  | 'updates'
+  | 'tasks'
+  | 'tracking'
+  | 'conversations'
+  | 'mail'
+  | 'projects'
+  | 'settings';
+export interface DriveFolder {
+  id: string;
+  name: string;
+}
+export interface DriveEntry extends DriveFolder {
+  folder: boolean;
+  attachable: boolean;
+}
+export interface DriveListing {
+  entries: DriveEntry[];
+  nextPageToken?: string;
+}
+export interface DriveDraftFile {
+  projectId: string;
+  folderId?: string;
+  path: string[];
+  fileId: string;
+  name: string;
+}
+export interface Project {
+  id: string;
+  accountId: string;
+  name: string;
+  folders: DriveFolder[];
+  files?: Omit<DriveEntry, 'folder'>[];
+  outreachEnabled?: boolean;
+  threadIds: string[];
+}
 export interface Identifier {
   type: string;
   issuer: string;
@@ -91,6 +127,7 @@ export interface Case {
   snoozedUntil?: string;
   manualCategory?: boolean;
   gmailDraftId?: string;
+  draftDriveFiles?: DriveDraftFile[];
   confidence?: number;
 }
 export interface Account {
@@ -99,6 +136,7 @@ export interface Account {
   name: string;
   demo: boolean;
   connected: boolean;
+  driveConnected?: boolean;
   senderPhotoSources?: ('contacts' | 'otherContacts')[];
   lastSync?: string;
   syncError?: string;
@@ -132,6 +170,7 @@ export interface Bootstrap {
   messages: Mail[];
   associations: { threadId: string; caseId: string }[];
   merges: Merge[];
+  projects: Project[];
   mailboxError?: Pick<MailboxError, 'id' | 'summary' | 'lastSeenAt' | 'attempts'>;
   config: { google: boolean; openrouter: boolean; development: boolean };
 }

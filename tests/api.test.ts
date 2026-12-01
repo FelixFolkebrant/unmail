@@ -67,7 +67,11 @@ test('HTTP API protects local state, rejects invalid input, and binds OAuth to t
     redirect: 'manual',
   });
   assert.equal(forged.status, 302);
-  assert.ok(decodeURIComponent(forged.headers.get('location') || '').includes('sign-in session expired'));
+  assert.ok(
+    new URL(forged.headers.get('location') || '').searchParams
+      .get('error')
+      ?.includes('sign-in session expired'),
+  );
   assert.equal(store.accounts().length, 1);
   const account = store.account('demo');
   assert.ok(account);

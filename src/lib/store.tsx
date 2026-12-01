@@ -1,5 +1,14 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import type { Bootstrap, Case, Page } from '../../shared/types';
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import type { Bootstrap, Case, Page, Project } from '../../shared/types';
 import { api, LoggedMailboxRequestError } from './api';
 
 type CaseUpdate = Partial<Omit<Case, 'dueAt' | 'snoozedUntil'>> & {
@@ -10,6 +19,7 @@ type Notice = { id: number; text: string; error?: boolean; undo?: () => void; cl
 interface StoreContext {
   data: Bootstrap | null;
   senderPhotos: Record<string, string>;
+  projectsForCase: ReadonlyMap<string, Project[]>;
   loading: boolean;
   error: string;
   accountId: string;
@@ -24,18 +34,30 @@ interface StoreContext {
   dismissMailboxError: (id: number) => void;
   page: Page;
   selectedId: string;
+  section: string;
   navigationKey: number;
-  navigate: (page: Page, id?: string) => void;
+  navigate: (page: Page, id?: string, section?: string) => void;
 }
 const Context = createContext<StoreContext | null>(null);
 const noSenderPhotos: Record<string, string> = {};
 function readRoute() {
-  const [page, id = ''] = location.hash.slice(1).split('/');
+  const [page, id = '', section = ''] = location.hash.slice(1).split('/');
+  if (page === 'projects' && !id) return { page: 'overview' as const, id, section: '' };
   return {
-    page: (['overview', 'tasks', 'tracking', 'updates', 'conversations', 'mail', 'settings'].includes(page)
+    page: ([
+      'overview',
+      'tasks',
+      'tracking',
+      'updates',
+      'conversations',
+      'mail',
+      'projects',
+      'settings',
+    ].includes(page)
       ? page
       : 'overview') as Page,
     id: decodeURIComponent(id),
+    section,
   };
 }
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -78,6 +100,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (requestId === generation.current && activeAccount.current === accountId) {
         setData(next);
         setError('');
+        localStorage.setItem('unmail-account', next.account.id);
       }
     } catch (e) {
       if (requestId === generation.current && activeAccount.current === accountId) {
@@ -138,9 +161,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     localStorage.setItem('unmail-account', id);
     setAccountId(id);
   };
-  const navigate = (page: Page, id = '') => {
-    location.hash = `${page}${id ? `/${encodeURIComponent(id)}` : ''}`;
-    setRoute({ page, id });
+  const navigate = (page: Page, id = '', section = '') => {
+    location.hash = `${page}${id ? `/${encodeURIComponent(id)}` : ''}${section ? `/${section}` : ''}`;
+    setRoute({ page, id, section });
     setNavigationKey((key) => key + 1);
   };
   const mutate = async <T,>(path: string, body?: unknown, method?: string) => {
@@ -173,10 +196,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       });
     }
   };
+  const projectsForCase = useMemo(() => {
+    const index = new Map<string, Project[]>();
+    const cases = new Map(data?.associations.map(({ threadId, caseId }) => [threadId, caseId]));
+    for (const project of data?.projects || []) {
+      for (const caseId of new Set(project.threadIds.map((id) => cases.get(id)))) {
+        if (!caseId) continue;
+        const projects = index.get(caseId) || [];
+        projects.push(project);
+        index.set(caseId, projects);
+      }
+    }
+    return index;
+  }, [data?.associations, data?.projects]);
   return (
     <Context.Provider
       value={{
         data,
+        projectsForCase,
         senderPhotos: photosEnabled && photos?.accountId === accountId ? photos.urls : noSenderPhotos,
         loading,
         error,
@@ -192,6 +229,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         dismissMailboxError: (id) => setDismissedMailboxErrors((ids) => new Set(ids).add(id)),
         page: route.page,
         selectedId: route.id,
+        section: route.section,
         navigationKey,
         navigate,
       }}

@@ -37,6 +37,7 @@ async function useConversation(
     cases: [item],
     associations: [{ caseId: item.id, threadId }],
     merges: [],
+    projects: [],
     config: { google: false, openrouter: false, development: false },
     messages: emails.map(({ html, ...mail }, index) => ({
       id: `thread-mail-${index}`,

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { Page } from '../../shared/types';
 import { isClosed, isSnoozed } from '../../shared/types';
 import { useStore } from '../lib/store';
+import { SidebarProjects } from './SidebarProjects';
 import { IconButton } from './ui';
 
 const navItem =
@@ -75,14 +76,14 @@ export function Sidebar({ onAccount, onSearch }: { onAccount: () => void; onSear
       </button>
       <nav
         id="sidebar-navigation"
-        className="mt-[18px] flex shrink-0 flex-col gap-[3px] short:mt-[10px]"
+        className="mt-[18px] flex min-h-0 flex-col gap-[3px] overflow-y-auto short:mt-[10px]"
         aria-label="Main navigation"
       >
         {links.map((link) => (
           <button
             type="button"
             key={link.page}
-            className={navItem}
+            className={clsx(navItem, 'shrink-0')}
             title={link.label}
             aria-label={`${link.label}${link.count ? ` (${link.count})` : ''}`}
             aria-current={page === link.page ? 'page' : undefined}
@@ -101,6 +102,7 @@ export function Sidebar({ onAccount, onSearch }: { onAccount: () => void; onSear
             )}
           </button>
         ))}
+        <SidebarProjects sidebarCollapsed={collapsed} />
       </nav>
       <div className="mt-auto flex shrink-0 flex-col gap-[10px] pt-[16px] short:gap-[5px]">
         <div className="mx-[6px] border-t border-line" />

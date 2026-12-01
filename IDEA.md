@@ -99,8 +99,8 @@ Example could be "your subscription is running out". It is information, and will
 Threads of mail that I receive, but won't need responding. Info here can still be urgent.
 
 - Deliveries
-- Job applications?
-  Should stay in inbox until resolved (denied job app, delivery arrived and picked up)
+
+Items stay in the inbox until resolved. A project can group tracking items with related tasks, updates, and conversations.
 
 **What do you need to know at a glance?**
 
