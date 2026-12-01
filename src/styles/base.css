@@ -296,17 +296,6 @@ textarea {
   gap: 8px;
   align-items: center;
 }
-.sort-select {
-  display: flex;
-  font-size: 12px;
-  color: var(--color-muted);
-}
-.sort-select select {
-  padding: 7px 8px;
-  background: var(--color-subtle);
-  color: inherit;
-  cursor: pointer;
-}
 .tabs {
   display: flex;
   align-items: center;

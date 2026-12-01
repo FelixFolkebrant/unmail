@@ -1,13 +1,16 @@
 import {
+  ArrowLeft,
   ArrowUpRight,
   Check,
+  ChevronRight,
   FlaskConical,
+  FolderInput,
   Link2,
   Mail as MailIcon,
   MoreHorizontal,
   RotateCcw,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type Case, categories, categoryLabels, isClosed, type Mail } from '../../shared/types';
 import { api } from '../lib/api';
 import { fullTime, shortDate } from '../lib/format';
@@ -270,111 +273,165 @@ export function MergeDialog({ item, onClose }: { item: Case; onClose: () => void
 }
 export function CaseMenu({ item }: { item: Case }) {
   const { patch, mutate, data, notify } = useStore();
+  const [menuView, setMenuView] = useState<'actions' | 'move'>();
+  const actionsButton = useRef<HTMLButtonElement>(null);
+  const viewButton = useRef<HTMLButtonElement>(null);
   const [mergeOpen, setMergeOpen] = useState(false);
   const [originalOpen, setOriginalOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const originalThread =
     item.category === 'updates' ? data?.associations.find((a) => a.caseId === item.id)?.threadId : undefined;
+  useLayoutEffect(() => {
+    if (menuView) viewButton.current?.focus({ preventScroll: true });
+  }, [menuView]);
+
   return (
     <>
       <Popover
         trigger={(toggle, open) => (
-          <IconButton label="Case actions" aria-expanded={open} onClick={toggle}>
+          <IconButton
+            ref={actionsButton}
+            label="Case actions"
+            aria-expanded={open}
+            onClick={() => {
+              if (!open) setMenuView(undefined);
+              toggle();
+            }}
+          >
             <MoreHorizontal size={23} />
           </IconButton>
         )}
       >
-        <div className="menu">
-          {originalThread && (
-            <>
-              {data?.account.demo ? (
-                <button
-                  type="button"
-                  data-close
-                  onClick={(event) => {
-                    event.currentTarget.closest('.popover-wrap')?.querySelector('button')?.focus();
-                    setOriginalOpen(true);
-                  }}
-                >
-                  <MailIcon size={15} />
-                  View original email
-                </button>
-              ) : (
-                <a
-                  href={gmailThreadUrl(originalThread, data?.account.email)}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="View original email in Gmail"
-                  data-close
-                >
-                  <img src="/icons/gmail.svg" width="16" height="12" alt="" />
-                  <span>View original email</span>
-                </a>
-              )}
-              <div className="menu-divider" />
-            </>
-          )}
-          <span className="menu-label">Move to</span>
-          {categories.map((category) => (
-            <button
-              type="button"
-              data-close
-              key={category}
-              onClick={() =>
-                void patch(item, { category }, `Moved to ${categoryLabels[category]}`).catch(ignoreError)
+        {menuView === 'move' ? (
+          <fieldset
+            className="menu"
+            aria-label="Move to"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.stopPropagation();
+                setMenuView('actions');
               }
-            >
-              {categoryLabels[category]}
-              {item.category === category && <Check size={15} />}
-            </button>
-          ))}
-          <div className="menu-divider" />
-          <button type="button" data-close onClick={() => setMergeOpen(true)}>
-            <Link2 size={15} />
-            Merge with another case
-          </button>
-          {!data?.account.demo && (
-            <button
-              type="button"
-              data-close
-              onClick={() =>
-                void mutate(`/cases/${item.id}/reclassify`, {})
-                  .then(() => notify('Case reclassified'))
-                  .catch(ignoreError)
-              }
-            >
-              <RotateCcw size={15} />
-              Reclassify with AI
-            </button>
-          )}
-          <button
-            type="button"
-            data-close
-            onClick={(event) => {
-              event.currentTarget.closest('.popover-wrap')?.querySelector('button')?.focus();
-              setPreviewOpen(true);
             }}
           >
-            <FlaskConical size={15} />
-            Try classification
-          </button>
-          {isClosed(item) && (
+            <button
+              type="button"
+              ref={viewButton}
+              aria-label="Move to, back to case actions"
+              onClick={() => setMenuView('actions')}
+            >
+              <ArrowLeft size={15} aria-hidden="true" />
+              Move to
+            </button>
+            <div className="menu-divider" />
+            {categories.map((category) => (
+              <button
+                type="button"
+                data-close
+                key={category}
+                aria-pressed={item.category === category}
+                onClick={() => {
+                  actionsButton.current?.focus({ preventScroll: true });
+                  void patch(item, { category }, `Moved to ${categoryLabels[category]}`).catch(ignoreError);
+                }}
+              >
+                {category === 'unimportant' ? (
+                  <span className="interface-icon icon-archive" aria-hidden="true" />
+                ) : (
+                  <span
+                    className="interface-icon"
+                    style={{ maskImage: `url(/icons/pantheon/${category}.svg)` }}
+                    aria-hidden="true"
+                  />
+                )}
+                {categoryLabels[category]}
+                {item.category === category && <Check size={15} aria-hidden="true" />}
+              </button>
+            ))}
+          </fieldset>
+        ) : (
+          <div className="menu">
+            {originalThread && (
+              <>
+                {data?.account.demo ? (
+                  <button
+                    type="button"
+                    data-close
+                    onClick={(event) => {
+                      event.currentTarget.closest('.popover-wrap')?.querySelector('button')?.focus();
+                      setOriginalOpen(true);
+                    }}
+                  >
+                    <MailIcon size={15} />
+                    View original email
+                  </button>
+                ) : (
+                  <a
+                    href={gmailThreadUrl(originalThread, data?.account.email)}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="View original email in Gmail"
+                    data-close
+                  >
+                    <img src="/icons/gmail.svg" width="16" height="12" alt="" />
+                    <span>View original email</span>
+                  </a>
+                )}
+                <div className="menu-divider" />
+              </>
+            )}
+            <button type="button" ref={viewButton} onClick={() => setMenuView('move')}>
+              <FolderInput size={15} aria-hidden="true" />
+              Move to
+              <ChevronRight size={15} aria-hidden="true" />
+            </button>
+            <div className="menu-divider" />
+            <button type="button" data-close onClick={() => setMergeOpen(true)}>
+              <Link2 size={15} />
+              Merge with another case
+            </button>
+            {!data?.account.demo && (
+              <button
+                type="button"
+                data-close
+                onClick={() =>
+                  void mutate(`/cases/${item.id}/reclassify`, {})
+                    .then(() => notify('Case reclassified'))
+                    .catch(ignoreError)
+                }
+              >
+                <RotateCcw size={15} />
+                Reclassify with AI
+              </button>
+            )}
             <button
               type="button"
               data-close
-              onClick={() =>
-                void patch(
-                  item,
-                  { status: item.category === 'updates' ? 'unseen' : 'open' },
-                  'Case reopened',
-                ).catch(ignoreError)
-              }
+              onClick={(event) => {
+                event.currentTarget.closest('.popover-wrap')?.querySelector('button')?.focus();
+                setPreviewOpen(true);
+              }}
             >
-              <RotateCcw size={15} />
-              Reopen case
+              <FlaskConical size={15} />
+              Try classification
             </button>
-          )}
-        </div>
+            {isClosed(item) && (
+              <button
+                type="button"
+                data-close
+                onClick={() =>
+                  void patch(
+                    item,
+                    { status: item.category === 'updates' ? 'unseen' : 'open' },
+                    item.category === 'tasks' || item.category === 'tracking' ? undefined : 'Case reopened',
+                  ).catch(ignoreError)
+                }
+              >
+                <RotateCcw size={15} />
+                Reopen case
+              </button>
+            )}
+          </div>
+        )}
       </Popover>
       {mergeOpen && <MergeDialog item={item} onClose={() => setMergeOpen(false)} />}
       {originalOpen && <OriginalEmails item={item} onClose={() => setOriginalOpen(false)} />}

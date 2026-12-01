@@ -15,11 +15,13 @@ import {
   TrackingStatus,
   trackingPresentation,
 } from '../components/TrackingStatus';
-import { Button, CheckBox, IconButton, ViewHeader } from '../components/ui';
+import { Button, CheckBox, ViewHeader } from '../components/ui';
 import { due, relative, sortCases } from '../lib/format';
 import { ignoreError, useStore } from '../lib/store';
 import { ConversationAvatars } from './conversations/ConversationAvatars';
 import { useConversationPreviews } from './conversations/useConversationPreviews';
+import { isSeen, useCaseCompletion } from './useCaseCompletion';
+import { useCaseReorderAnimation } from './useCaseReorderAnimation';
 
 function UncertainRow({ item }: { item: Case }) {
   const { patch } = useStore();
@@ -85,7 +87,13 @@ function SectionTitle({ category, count }: { category: Exclude<Category, 'unimpo
 }
 
 export function Overview() {
-  const { data, navigate, patch } = useStore();
+  const { data, navigate } = useStore();
+  const taskCompletion = useCaseCompletion(isClosed, 'completed');
+  const trackingCompletion = useCaseCompletion(isClosed, 'resolved');
+  const updateCompletion = useCaseCompletion(isSeen, 'seen', 'unseen');
+  const taskListRef = useCaseReorderAnimation();
+  const trackingListRef = useCaseReorderAnimation();
+  const updateListRef = useCaseReorderAnimation();
   const [query, setQuery] = useState('');
   const searching = query.trim().length > 0;
   const previewFor = useConversationPreviews(data);
@@ -96,6 +104,7 @@ export function Overview() {
     active.filter((c) => c.category === 'tasks'),
     'priority',
   );
+  const checkedTasks = taskCompletion.retainedCasesFor(cases);
   const tracking = sortCases(
     active.filter((c) => c.category === 'tracking'),
     'priority',
@@ -104,6 +113,9 @@ export function Overview() {
     active.filter((c) => c.category === 'updates' && c.status === 'unseen'),
     'latest',
   );
+  const checkedTracking = trackingCompletion.retainedCasesFor(cases);
+  const seenUpdates = updateCompletion.retainedCasesFor(cases);
+  const updatePreviews = [...updates.slice(0, Math.max(0, 3 - seenUpdates.length)), ...seenUpdates];
   const conversations = sortCases(
     active.filter((c) => c.category === 'conversations'),
     'latest',
@@ -144,19 +156,19 @@ export function Overview() {
             </section>
             <section>
               <SectionTitle category="tracking" count={tracking.length} />
-              <div className="deliveries overview-list">
-                {tracking.map((item) => {
+              <div className="deliveries overview-list relative" ref={trackingListRef}>
+                {[...tracking, ...checkedTracking].map((item) => {
                   const ready = trackingPresentation(item).state === 'ready';
+                  const checked = isClosed(item);
                   return (
-                    <div className="delivery-card" key={item.id}>
-                      {ready && (
+                    <div className="delivery-card" data-case-checked={checked} key={item.id}>
+                      {(ready || checked) && (
                         <CheckBox
-                          checked={false}
+                          checked={checked}
+                          expanded
                           className="delivery-check"
-                          label={`Mark ${item.title} collected`}
-                          onChange={() =>
-                            void patch(item, { status: 'resolved' }, 'Marked collected').catch(ignoreError)
-                          }
+                          label={checked ? `Reopen ${item.title}` : `Mark ${item.title} collected`}
+                          onChange={() => trackingCompletion.toggleCase(item)}
                         />
                       )}
                       <button type="button" onClick={() => navigate('tracking', item.id)}>
@@ -176,37 +188,38 @@ export function Overview() {
                   );
                 })}
               </div>
-              {!tracking.length && <p className="quiet-empty">No open tracking</p>}
+              {!tracking.length && !checkedTracking.length && <p className="quiet-empty">No open tracking</p>}
             </section>
             <section>
               <SectionTitle category="tasks" count={tasks.length} />
-              <div className="overview-list task-preview">
-                {tasks.map((item) => (
-                  <div className="agenda-row" key={item.id}>
-                    <CheckBox
-                      checked={false}
-                      label={`Complete ${item.title}`}
-                      onChange={() =>
-                        void patch(item, { status: 'completed' }, 'Task completed').catch(ignoreError)
-                      }
-                    />
-                    <button type="button" onClick={() => navigate('tasks', item.id)}>
-                      <span>
-                        <strong>{item.title}</strong>
-                        <small>{item.who}</small>
-                      </span>
-                      {item.dueAt && <time dateTime={item.dueAt}>{due(item.dueAt)}</time>}
-                    </button>
-                  </div>
-                ))}
+              <div className="overview-list task-preview relative" ref={taskListRef}>
+                {[...tasks, ...checkedTasks].map((item) => {
+                  const complete = isClosed(item);
+                  return (
+                    <div className="agenda-row" data-case-checked={complete} key={item.id}>
+                      <CheckBox
+                        checked={complete}
+                        label={complete ? `Reopen ${item.title}` : `Complete ${item.title}`}
+                        onChange={() => taskCompletion.toggleCase(item)}
+                      />
+                      <button type="button" onClick={() => navigate('tasks', item.id)}>
+                        <span>
+                          <strong className={complete ? 'text-muted' : undefined}>{item.title}</strong>
+                          <small>{item.who}</small>
+                        </span>
+                        {item.dueAt && <time dateTime={item.dueAt}>{due(item.dueAt)}</time>}
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
-              {!tasks.length && <p className="quiet-empty">No open tasks</p>}
+              {!tasks.length && !checkedTasks.length && <p className="quiet-empty">No open tasks</p>}
             </section>
             <section className="digest-strip">
               <SectionTitle category="updates" count={updates.length} />
-              <div className="digest-stories">
-                {updates.slice(0, 3).map((item) => (
-                  <div className="digest-story" key={item.id}>
+              <div className="digest-stories relative" ref={updateListRef}>
+                {updatePreviews.map((item) => (
+                  <div className="digest-story" data-case-checked={isSeen(item)} key={item.id}>
                     <button
                       type="button"
                       className="digest-story-link"
@@ -219,18 +232,16 @@ export function Overview() {
                       <strong>{item.title}</strong>
                       <p>{item.summary}</p>
                     </button>
-                    <IconButton
+                    <CheckBox
                       className="digest-acknowledge"
-                      label={`Mark ${item.title} seen`}
-                      onClick={() =>
-                        void patch(item, { status: 'seen' }, 'Group marked seen').catch(ignoreError)
-                      }
-                    >
-                      <img src="/icons/pantheon/check.svg" alt="" />
-                    </IconButton>
+                      expanded
+                      checked={isSeen(item)}
+                      label={`Mark ${item.title} ${isSeen(item) ? 'unseen' : 'seen'}`}
+                      onChange={() => updateCompletion.toggleCase(item)}
+                    />
                   </div>
                 ))}
-                {!updates.length && <p className="quiet-empty">No unseen updates</p>}
+                {!updatePreviews.length && <p className="quiet-empty">No unseen updates</p>}
               </div>
             </section>
           </div>

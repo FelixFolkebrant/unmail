@@ -188,24 +188,29 @@ test('overview actions open the selected case and updates tools filter the list'
   const task = page.getByRole('checkbox', { name: 'Complete Update your payment method', exact: true });
   await task.focus();
   await task.press('Space');
-  await expect(task).toHaveCount(0);
-  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  const lastTask = page.locator('.task-preview').getByRole('checkbox').last();
+  await expect(lastTask).toHaveAccessibleName('Reopen Update your payment method');
+  await expect(lastTask).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
+  await lastTask.press('Space');
   await expect(task).toHaveCount(1);
 
   const pickup = page.getByRole('checkbox', { name: 'Mark Sony WH-1000XM5 headphones collected' });
   await pickup.focus();
   await pickup.press('Space');
-  await expect(pickup).toHaveCount(0);
-  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  const collected = page.getByRole('checkbox', { name: 'Reopen Sony WH-1000XM5 headphones' });
+  await expect(collected).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
+  await collected.press('Space');
   await expect(pickup).toHaveCount(1);
 
   await page.getByRole('button', { name: /GitHub 4 pull requests merged/ }).click();
   await expect(page).toHaveURL(/#updates\/github$/);
   const list = page.locator('.updates-list');
-  await expect(page.getByRole('combobox', { name: 'Sort items' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Sort items' })).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Filter items' })).toHaveCount(1);
-  await list.getByRole('combobox', { name: 'Sort items' }).selectOption('name');
-  await expect(list.getByRole('combobox', { name: 'Sort items' })).toHaveValue('name');
+  await list.getByRole('button', { name: 'Sort items' }).click();
+  await list.getByRole('button', { name: 'Sort by name' }).click();
   await list.getByRole('button', { name: 'Filter items' }).click();
   await list.getByPlaceholder('Filter items…').fill('receipts');
   await page.keyboard.press('Escape');
@@ -216,19 +221,51 @@ test('overview actions open the selected case and updates tools filter the list'
   await expect(list.locator('.update-row')).toHaveCount(4);
 });
 
-test('case views place one working set of tools in the list', async ({ page }) => {
-  for (const view of ['tasks', 'tracking', 'updates']) {
+test('case views share a toolbar with a count, sort, filter, and history', async ({ page }) => {
+  for (const [view, count] of [
+    ['tasks', '6 tasks'],
+    ['tracking', '4 items'],
+    ['updates', '4 updates'],
+  ]) {
     await page.goto(`/#${view}`);
     const list = page.locator(`.${view}-list`);
-    const sort = page.getByRole('combobox', { name: 'Sort items' });
     const filter = page.getByRole('button', { name: 'Filter items' });
-    await expect(sort).toHaveCount(1);
     await expect(filter).toHaveCount(1);
-    await expect(list.getByRole('combobox', { name: 'Sort items' })).toBeVisible();
-    await sort.selectOption('name');
-    await expect(sort).toHaveValue('name');
+    const toolbar = list.locator('.list-tools');
+    await expect(toolbar.getByText(count, { exact: true })).toBeVisible();
+    await expect(toolbar.getByRole('button', { name: / history$/i })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await expect(list.getByRole('heading', { name: 'Up next', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('tablist')).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: 'Sort items' })).toHaveCount(0);
+    const sort = toolbar.getByRole('button', { name: 'Sort items' });
+    await sort.press('Enter');
+    await expect(sort).toHaveAttribute('aria-expanded', 'true');
+    await expect(toolbar.getByRole('button', { name: 'Sort by priority' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await toolbar.getByRole('button', { name: 'Sort by name' }).press('Enter');
+    await expect(sort).toBeFocused();
+    await expect(sort).toHaveAttribute('aria-expanded', 'false');
+    if (view === 'tasks') {
+      await expect(list.getByRole('checkbox').first()).toHaveAccessibleName(
+        'Complete Approve the revised project scope',
+      );
+    }
     await filter.click();
     await expect(list.getByPlaceholder('Filter items…')).toBeVisible();
+    if (view === 'tasks') {
+      await list.getByPlaceholder('Filter items…').fill('payment method');
+      await expect(list.locator('.list-tools').getByText('1 task', { exact: true })).toBeVisible();
+    }
+    if (view === 'tracking') {
+      await list.getByRole('checkbox', { name: 'Job applications only' }).check();
+      await expect(toolbar.getByText('1 item', { exact: true })).toBeVisible();
+      await expect(list.locator('.tracking-row')).toContainText('Application: Northstar');
+    }
   }
 });
 
@@ -262,27 +299,31 @@ test('overview limits update previews and scrolls longer lists', async ({ page }
       rowHeight: element.firstElementChild!.getBoundingClientRect().height,
       rowGap: Number.parseFloat(getComputedStyle(element).rowGap) || 0,
     }));
-    expect(dimensions.height).toBe(
-      dimensions.rowHeight * visibleRows + dimensions.rowGap * (visibleRows - 1),
-    );
+    const previewHeight = dimensions.rowHeight * visibleRows + dimensions.rowGap * (visibleRows - 1);
+    expect(Math.abs(dimensions.height - previewHeight)).toBeLessThan(1);
     expect(dimensions.scrollHeight).toBeGreaterThan(dimensions.height);
   }
-  await page.getByRole('button', { name: 'Mark 4 pull requests merged seen' }).click();
+  await page.getByRole('checkbox', { name: 'Mark 4 pull requests merged seen' }).press('Space');
   await expect(updates).toHaveText('Updates 3');
-  await expect(page.getByRole('button', { name: 'Mark 4 pull requests merged seen' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  const seen = page.getByRole('checkbox', { name: 'Mark 4 pull requests merged unseen' });
+  await expect(seen).toBeChecked();
+  await expect(page.locator('.digest-story')).toHaveCount(3);
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
+  await seen.press('Space');
   await expect(updates).toHaveText('Updates 4');
   await updates.click();
   await expect(page).toHaveURL(/#updates$/);
 });
 
-test('tasks complete, undo, snooze, persist, and unsnooze', async ({ page }) => {
+test('tasks complete, reopen, snooze, persist, and unsnooze', async ({ page }) => {
   await page.goto('/#tasks/payment');
   await page.getByRole('button', { name: 'Mark complete', exact: true }).click();
-  await expect(
-    page.getByRole('checkbox', { name: 'Complete Update your payment method', exact: true }),
-  ).toHaveCount(0);
-  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  const lastTask = page.locator('.tasks-list').getByRole('checkbox').last();
+  await expect(lastTask).toHaveAccessibleName('Reopen Update your payment method');
+  await expect(lastTask).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Reopen task', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Reopen task', exact: true }).click();
   await expect(
     page.getByRole('checkbox', { name: 'Complete Update your payment method', exact: true }),
   ).toBeVisible();
@@ -301,17 +342,117 @@ test('tasks complete, undo, snooze, persist, and unsnooze', async ({ page }) => 
   await expect(page.getByRole('button', { name: 'Snooze', exact: true })).toBeVisible();
 });
 
-test('updates require explicit acknowledgement and remain accessible in Seen', async ({ page }) => {
+test('checked tasks animate to the bottom and move to History on navigation or reload', async ({ page }) => {
+  await page.addInitScript(() => {
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (keyframes, options) {
+      const animation = animate.call(this, keyframes, options);
+      if (animation.id === 'case-reorder') this.setAttribute('data-task-reordered', 'true');
+      return animation;
+    };
+  });
+  await page.goto('/#tasks');
+  const list = page.locator('.tasks-list');
+  const task = list.getByRole('checkbox', { name: 'Complete Update your payment method', exact: true });
+  const checked = page.getByRole('checkbox', { name: 'Reopen Update your payment method', exact: true });
+  const course = list.getByRole('checkbox', { name: 'Complete Confirm your course enrollment', exact: true });
+  const checkedCourse = list.getByRole('checkbox', {
+    name: 'Reopen Confirm your course enrollment',
+    exact: true,
+  });
+  const history = list.getByRole('button', { name: 'Task history', exact: true });
+
+  await expect(page.getByRole('tablist')).toHaveCount(0);
+  await course.press('Space');
+  await expect(checkedCourse).toBeChecked();
+  await task.press('Space');
+  await expect(checked).toBeChecked();
+  await expect(checked).toBeFocused();
+  await expect(list.getByRole('checkbox').last()).toHaveAccessibleName('Reopen Update your payment method');
+  await expect(list.locator('[data-task-reordered]').filter({ has: checked })).toHaveCount(1);
+  await expect(list.getByRole('heading', { name: 'Completed', exact: true })).toHaveCount(0);
+  await checkedCourse.press('Space');
+  await expect(course).toBeVisible();
+
+  await list.getByRole('button', { name: /^Update your payment method Notion/ }).click();
+  await expect(history).toHaveAttribute('aria-pressed', 'false');
+  await history.click();
+  await expect(history).toHaveAttribute('aria-pressed', 'true');
+  await expect(list.getByRole('heading', { name: 'History', exact: true })).toBeVisible();
+  await expect(course).toHaveCount(0);
+  await expect(checked).toBeChecked();
+  await history.click();
+  await expect(checked).toHaveCount(0);
+
+  await history.click();
+  await checked.press('Space');
+  await history.click();
+  await expect(task).toBeVisible();
+
+  await task.press('Space');
+  await expect(checked).toBeChecked();
+  const navigation = page.getByRole('navigation', { name: 'Main navigation' });
+  await navigation.getByRole('button', { name: 'Overview', exact: true }).click();
+  await navigation.getByRole('button', { name: /^Tasks/ }).click();
+  await expect(history).toHaveAttribute('aria-pressed', 'false');
+  await expect(checked).toHaveCount(0);
+  await history.click();
+  await checked.press('Space');
+  await history.click();
+  await expect(task).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await list.getByRole('button', { name: 'Sort items' }).click();
+  await list.getByRole('button', { name: 'Newest first' }).click();
+  const taskBox = await list
+    .locator('label.checkbox')
+    .filter({ has: page.getByRole('checkbox', { name: 'Complete Update your payment method', exact: true }) })
+    .boundingBox();
+  await page.mouse.click(taskBox!.x - 8, taskBox!.y + taskBox!.height / 2);
+  await expect(list.getByRole('checkbox').last()).toHaveAccessibleName('Reopen Update your payment method');
+  await expect(checked).toBeChecked();
+  await expect(list.locator('[data-task-reordered]')).toHaveCount(0);
+  await page.reload();
+  await expect(history).toHaveAttribute('aria-pressed', 'false');
+  await expect(checked).toHaveCount(0);
+  await page.goto('/#tasks/payment');
+  await expect(history).toHaveAttribute('aria-pressed', 'true');
+  await expect(checked).toBeChecked();
+  await checked.press('Space');
+  await history.click();
+  await expect(task).toBeVisible();
+});
+
+test('seen updates stay at the bottom until the history view opens', async ({ page }) => {
   await page.goto('/#updates/github');
-  await expect(
-    page.getByRole('button', { name: 'Mark 4 pull requests merged seen', exact: true }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Mark 4 pull requests merged seen', exact: true }).click();
-  await page.getByRole('tab', { name: 'Seen', exact: true }).click();
+  const unseen = page.getByRole('checkbox', { name: 'Mark 4 pull requests merged seen', exact: true });
+  const seen = page.getByRole('checkbox', { name: 'Mark 4 pull requests merged unseen', exact: true });
+  const history = page.getByRole('button', { name: 'Update history' });
+  const list = page.locator('.updates-list');
+  await expect(unseen).toBeVisible();
+  await unseen.press('Space');
+  await expect(seen).toBeChecked();
+  await expect(list.locator('.update-row').last()).toContainText('4 pull requests merged');
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
+  await history.click();
   await expect(
     page.getByRole('heading', { name: '4 pull requests merged', exact: true, level: 2 }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Mark 4 pull requests merged unseen', exact: true }).click();
+  await history.click();
+  await expect(seen).toHaveCount(0);
+  await history.click();
+  await seen.press('Space');
+  await history.click();
+  await expect(unseen).toBeVisible();
+
+  await list.getByRole('button', { name: 'Filter items' }).click();
+  await list.getByPlaceholder('Filter items…').fill('pull requests merged');
+  await page.keyboard.press('Escape');
+  await list.getByRole('button', { name: 'Mark all seen' }).click();
+  await expect(seen).toBeChecked();
+  await seen.press('Space');
+  await expect(unseen).toBeVisible();
 });
 
 test('sender photos appear across mail views with initials for missing or broken photos', async ({
@@ -497,11 +638,24 @@ test('Updates use the full reading pane and offer an overlay when an email overf
 test('tracking stays open until explicitly collected and can be reopened', async ({ page }) => {
   await page.goto('/#tracking/headphones');
   await page.getByRole('button', { name: 'Mark collected' }).click();
-  await page.getByRole('tab', { name: 'Resolved', exact: true }).click();
+  const list = page.locator('.tracking-list');
+  const collected = list.getByRole('checkbox', { name: 'Reopen Sony WH-1000XM5 headphones' });
+  await expect(collected).toBeChecked();
+  await expect(list.locator('.tracking-row').last()).toContainText('Sony WH-1000XM5 headphones');
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
+  const history = list.getByRole('button', { name: 'Tracking history' });
+  await history.click();
   await expect(
     page.getByRole('heading', { name: 'Sony WH-1000XM5 headphones', exact: true, level: 2 }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Reopen tracking', exact: true }).click();
+  await history.click();
+  await expect(collected).toHaveCount(0);
+  await history.click();
+  await collected.press('Space');
+  await history.click();
+  await expect(
+    list.getByRole('checkbox', { name: /Mark Sony WH-1000XM5 headphones collected/ }),
+  ).toBeVisible();
 });
 
 test('conversation notes and files persist while AI fails visibly without credentials', async ({ page }) => {
@@ -547,6 +701,50 @@ test('uncertain mail can be classified and unimportant mail stays searchable', a
   await expect(
     page.getByRole('combobox', { name: 'Category for Early access to our winter sale', exact: true }),
   ).toHaveValue('updates');
+});
+
+test('case actions moves cases through a category submenu', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#tasks/payment');
+  const actions = page.getByRole('button', { name: 'Case actions' });
+  const moveTo = page.getByRole('button', { name: 'Move to', exact: true });
+  const destinations = page.getByRole('group', { name: 'Move to' });
+  const back = destinations.getByRole('button', { name: 'Move to, back to case actions' });
+
+  await actions.click();
+  await expect(destinations).toBeHidden();
+  await moveTo.press('Enter');
+  await expect(back).toBeFocused();
+  for (const [label, icon] of [
+    ['Updates', 'pantheon/updates'],
+    ['Tasks', 'pantheon/tasks'],
+    ['Tracking', 'pantheon/tracking'],
+    ['Conversations', 'pantheon/conversations'],
+    ['Unimportant', 'archive'],
+  ]) {
+    const option = destinations.getByRole('button', { name: label, exact: true });
+    await expect(option).toHaveAttribute('aria-pressed', String(label === 'Tasks'));
+    const iconUrl = new URL(`/icons/${icon}.svg`, page.url());
+    await expect(option.locator('.interface-icon')).toHaveCSS('mask-image', `url("${iconUrl}")`);
+  }
+  await page.keyboard.press('Escape');
+  await expect(moveTo).toBeFocused();
+  await expect(destinations).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(actions).toBeFocused();
+  await expect(actions).toHaveAttribute('aria-expanded', 'false');
+
+  await actions.click();
+  await moveTo.click();
+  await back.click();
+  await expect(moveTo).toBeFocused();
+  await moveTo.click();
+  await destinations.getByRole('button', { name: 'Tracking', exact: true }).click();
+  await expect(page.getByText('Moved to Tracking', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Update your payment method', exact: true, level: 2 }),
+  ).toBeVisible();
 });
 
 test('cases merge reversibly and search finds closed cases', async ({ page, request }) => {

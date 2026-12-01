@@ -1,9 +1,10 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import { clsx } from 'clsx';
-import { Check, Inbox, LoaderCircle, X } from 'lucide-react';
+import { ArrowDownUp, Check, History, Inbox, LoaderCircle, X } from 'lucide-react';
 import {
   type AnchorHTMLAttributes,
   type ButtonHTMLAttributes,
+  type ComponentPropsWithRef,
   type ReactNode,
   useEffect,
   useId,
@@ -77,7 +78,7 @@ export function IconButton({
   children,
   className,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
+}: ComponentPropsWithRef<'button'> & { label: string }) {
   return (
     <button
       type="button"
@@ -248,7 +249,8 @@ export function Popover({
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+      // A menu action can replace its button before the event reaches the document.
+      if (ref.current && !e.composedPath().includes(ref.current)) setOpen(false);
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -287,17 +289,20 @@ export function CheckBox({
   label,
   onChange,
   className,
+  expanded,
 }: {
   checked: boolean;
   label: string;
   onChange: () => void;
   className?: string;
+  expanded?: boolean;
 }) {
   return (
     <label
       className={cn(
         'checkbox grid size-[18px] shrink-0 place-items-center rounded-[4px] border p-0 [&:hover]:border-ink',
         checked ? 'border-accent bg-accent text-paper' : 'border-control-line text-ink',
+        expanded && 'relative cursor-pointer after:absolute after:inset-[-14px]',
         className,
       )}
     >
@@ -310,40 +315,100 @@ export interface Filters {
   query: string;
   source: string;
   snoozed: boolean;
+  jobs: boolean;
 }
-export const emptyFilters: Filters = { query: '', source: '', snoozed: false };
+export const emptyFilters: Filters = { query: '', source: '', snoozed: false, jobs: false };
 export function filterItems(items: Case[], filters: Filters) {
   return items.filter(
     (i) =>
       `${i.title} ${i.who} ${i.summary} ${i.context}`.toLowerCase().includes(filters.query.toLowerCase()) &&
-      (!filters.source || i.source === filters.source),
+      (!filters.source || i.source === filters.source) &&
+      (!filters.jobs || /job|application/i.test(i.kind)),
   );
 }
-interface ViewToolsProps {
-  sort?: Sort;
-  onSort?: (s: Sort) => void;
-  filters?: Filters;
-  onFilter?: (filters: Filters) => void;
-  items?: Case[];
-  allowSnoozed?: boolean;
+
+const sortOptions: { value: Sort; label: string }[] = [
+  { value: 'priority', label: 'Sort by priority' },
+  { value: 'latest', label: 'Newest first' },
+  { value: 'oldest', label: 'Oldest first' },
+  { value: 'name', label: 'Sort by name' },
+];
+
+function SortButton({ sort, onSort }: { sort: Sort; onSort: (sort: Sort) => void }) {
+  return (
+    <Popover
+      className="sort-menu"
+      trigger={(toggle, open) => (
+        <IconButton label="Sort items" aria-expanded={open} onClick={toggle}>
+          <ArrowDownUp size={17} strokeWidth={1.8} aria-hidden="true" />
+        </IconButton>
+      )}
+    >
+      <div className="menu">
+        {sortOptions.map(({ value, label }) => (
+          <button
+            type="button"
+            key={value}
+            aria-pressed={sort === value}
+            data-close
+            onClick={(event) => {
+              onSort(value);
+              event.currentTarget.closest('.sort-menu')?.querySelector('button')?.focus();
+            }}
+          >
+            {label}
+            {sort === value && <Check size={15} className="ml-auto" aria-hidden="true" />}
+          </button>
+        ))}
+      </div>
+    </Popover>
+  );
 }
 
-export function ViewTools({ sort, onSort, filters, onFilter, items = [], allowSnoozed }: ViewToolsProps) {
-  const activeFilters = filters && (filters.query || filters.source || filters.snoozed);
+interface CaseListToolbarProps {
+  count: number;
+  unit: string;
+  historyLabel: string;
+  showHistory: boolean;
+  onToggleHistory: () => void;
+  sort: Sort;
+  onSort: (s: Sort) => void;
+  filters: Filters;
+  onFilter: (filters: Filters) => void;
+  items: Case[];
+  allowSnoozed?: boolean;
+  allowJobs?: boolean;
+  children?: ReactNode;
+}
+
+export function CaseListToolbar({
+  count,
+  unit,
+  historyLabel,
+  showHistory,
+  onToggleHistory,
+  sort,
+  onSort,
+  filters,
+  onFilter,
+  items,
+  allowSnoozed,
+  allowJobs,
+  children,
+}: CaseListToolbarProps) {
+  const activeFilters = filters.query || filters.source || (allowSnoozed && filters.snoozed) || filters.jobs;
   return (
-    <div className="header-tools">
-      {onSort && (
-        <label className="sort-select">
-          <span className="sr-only">Sort items</span>
-          <select aria-label="Sort items" value={sort} onChange={(e) => onSort(e.target.value as Sort)}>
-            <option value="priority">Sort by priority</option>
-            <option value="latest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-            <option value="name">Sort by name</option>
-          </select>
-        </label>
-      )}
-      {filters && onFilter && (
+    <div className="group-heading list-tools flex items-center justify-between gap-row">
+      <div className="flex items-center gap-2">
+        {showHistory && <h2 className="font-medium text-ink">History</h2>}
+        <span>
+          {count} {unit}
+          {count === 1 ? '' : 's'}
+        </span>
+      </div>
+      <div className="header-tools">
+        {children}
+        <SortButton sort={sort} onSort={onSort} />
         <Popover
           trigger={(toggle, open) => (
             <IconButton
@@ -387,6 +452,16 @@ export function ViewTools({ sort, onSort, filters, onFilter, items = [], allowSn
                 Show snoozed
               </label>
             )}
+            {allowJobs && (
+              <label className="inline-label">
+                <input
+                  type="checkbox"
+                  checked={filters.jobs}
+                  onChange={(e) => onFilter({ ...filters, jobs: e.target.checked })}
+                />
+                Job applications only
+              </label>
+            )}
             {activeFilters && (
               <Button variant="ghost" onClick={() => onFilter(emptyFilters)}>
                 Clear filters
@@ -394,7 +469,15 @@ export function ViewTools({ sort, onSort, filters, onFilter, items = [], allowSn
             )}
           </div>
         </Popover>
-      )}
+        <IconButton
+          label={historyLabel}
+          aria-pressed={showHistory}
+          className="aria-pressed:bg-selected aria-pressed:text-ink"
+          onClick={onToggleHistory}
+        >
+          <History size={17} strokeWidth={1.8} aria-hidden="true" />
+        </IconButton>
+      </div>
     </div>
   );
 }

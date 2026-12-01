@@ -15,6 +15,9 @@
   padding: 5px;
   color: var(--color-text);
 }
+.sort-menu > .popover {
+  min-width: 154px;
+}
 .popover .menu {
   display: flex;
   flex-direction: column;
@@ -37,11 +40,9 @@
 .menu > button > svg:last-child:not(:first-child) {
   margin-left: auto;
 }
-.menu-label {
-  color: var(--color-muted);
-  font-size: 10px;
-  padding: 8px 10px;
-  text-transform: uppercase;
+.menu > button > .interface-icon {
+  inline-size: 15px;
+  block-size: 15px;
 }
 .menu-divider {
   border-top: 1px solid var(--color-line);

@@ -8,13 +8,12 @@ import { MailBody } from '../components/MailBody';
 import {
   Button,
   ButtonLink,
+  CaseListToolbar,
   CheckBox,
   Empty,
   emptyFilters,
   filterItems,
-  Tabs,
   ViewHeader,
-  ViewTools,
 } from '../components/ui';
 import {
   due,
@@ -26,32 +25,41 @@ import {
   shortDate,
   sortCases,
 } from '../lib/format';
-import { useCaseTab } from '../lib/navigation';
 import { ignoreError, useStore } from '../lib/store';
+import { useCaseHistory } from './useCaseCompletion';
+import { useCaseReorderAnimation } from './useCaseReorderAnimation';
 
 const taskActionClassName = 'flex-1 compact:p-[9px] compact:text-[12px]';
 
-function TaskRow({ item, selected, onSelect }: { item: Case; selected: boolean; onSelect: () => void }) {
-  const { patch } = useStore();
+function TaskRow({
+  item,
+  selected,
+  spaced,
+  onSelect,
+  onToggle,
+}: {
+  item: Case;
+  selected: boolean;
+  spaced: boolean;
+  onSelect: () => void;
+  onToggle: () => void;
+}) {
   const complete = isClosed(item);
   return (
     <div
+      data-case-checked={complete}
       className={clsx(
-        'group/task relative flex gap-[14px] rounded-control pr-[20px] pl-row compact:gap-[9px] compact:pr-[10px] compact:pl-[9px]',
+        'group/task relative flex rounded-control pr-[20px] compact:pr-[10px]',
         selected ? 'bg-selected' : '[&:hover]:bg-soft',
+        spaced && 'mt-4',
       )}
     >
       <CheckBox
         checked={complete}
-        className={clsx('mt-[18px] wide:mt-[22px]', selected && 'border-ink')}
+        expanded
+        className={clsx('mx-[13px] mt-[18px] wide:mt-[22px]', selected && 'border-ink')}
         label={complete ? `Reopen ${item.title}` : `Complete ${item.title}`}
-        onChange={() =>
-          void patch(
-            item,
-            { status: complete ? 'open' : 'completed' },
-            complete ? 'Task reopened' : 'Task completed',
-          ).catch(ignoreError)
-        }
+        onChange={onToggle}
       />
       <button
         type="button"
@@ -87,7 +95,7 @@ function TaskRow({ item, selected, onSelect }: { item: Case; selected: boolean; 
     </div>
   );
 }
-function TaskDetail({ item }: { item: Case }) {
+function TaskDetail({ item, onToggle }: { item: Case; onToggle: () => void }) {
   const { data, patch } = useStore();
   const [snooze, setSnooze] = useState(false);
   const threadIds = data?.associations.filter((a) => a.caseId === item.id).map((a) => a.threadId) || [];
@@ -140,16 +148,7 @@ function TaskDetail({ item }: { item: Case }) {
           <OriginalButton item={item} label="Open original email" primary />
         )}
         <div className="flex gap-row compact:flex-wrap compact:gap-[8px]">
-          <Button
-            className={taskActionClassName}
-            onClick={() =>
-              void patch(
-                item,
-                { status: complete ? 'open' : 'completed' },
-                complete ? 'Task reopened' : 'Task completed',
-              ).catch(ignoreError)
-            }
-          >
+          <Button className={taskActionClassName} onClick={onToggle}>
             {complete ? <RotateCcw size={16} /> : <Check size={16} />}
             {complete ? 'Reopen task' : 'Mark complete'}
           </Button>
@@ -176,93 +175,76 @@ function TaskDetail({ item }: { item: Case }) {
 }
 export function Tasks() {
   const { data, navigate, selectedId } = useStore();
-  const [tab, setTab] = useCaseTab('open', (item) => (isClosed(item) ? 'completed' : 'open'));
+  const { showHistory, toggleHistory, retainedCasesFor, toggleCase } = useCaseHistory(isClosed, 'completed');
+  const taskListRef = useCaseReorderAnimation();
   const [sort, setSort] = useState<Sort>('priority');
   const [filters, setFilters] = useState(emptyFilters);
+
   const all = data?.cases.filter((c) => c.category === 'tasks' && c.status !== 'uncertain') || [];
-  const open = all.filter((c) => !isClosed(c) && !isSnoozed(c));
-  const items = sortCases(
-    filterItems(
-      all.filter((c) =>
-        tab === 'completed' ? isClosed(c) : !isClosed(c) && (filters.snoozed || !isSnoozed(c)),
-      ),
-      filters,
-    ),
+  const completed = all.filter(isClosed);
+  const filtered = filterItems(showHistory ? completed : all, filters);
+  const activeItems = sortCases(
+    showHistory
+      ? filtered
+      : filtered.filter((item) => !isClosed(item) && (filters.snoozed || !isSnoozed(item))),
     sort,
   );
+  const items = showHistory ? activeItems : [...activeItems, ...retainedCasesFor(filtered)];
   const selected = items.find((i) => i.id === selectedId) || items[0];
-  const attention = items.filter(needsAttention);
-  const upcoming = items.filter((i) => !needsAttention(i));
-  const group = (label: string, list: Case[]) =>
-    list.length > 0 && (
-      <section className="task-group">
-        <div
-          className={clsx('group-heading flex items-center justify-between gap-row', {
-            'text-warning': label === 'Needs attention',
-          })}
-        >
-          <h4>{label}</h4>
-          <span>
-            {list.length} {list.length === 1 ? 'task' : 'tasks'}
-          </span>
-        </div>
-        {list.map((item) => (
-          <TaskRow
-            key={item.id}
-            item={item}
-            selected={selected?.id === item.id}
-            onSelect={() => navigate('tasks', item.id)}
-          />
-        ))}
-      </section>
-    );
+  const attentionCount = !showHistory && sort === 'priority' ? activeItems.filter(needsAttention).length : 0;
   return (
     <main className="workspace">
-      <ViewHeader title="Tasks" count={`${open.length} ${open.length === 1 ? 'task' : 'tasks'}`} />
+      <ViewHeader title="Tasks" />
       <div className="panel workspace-surface split-surface">
-        <div className="workspace-tabs">
-          <Tabs
-            value={tab}
-            onChange={setTab}
-            tabs={[
-              { id: 'open', label: 'Open', count: open.length },
-              { id: 'completed', label: 'Completed' },
-            ]}
-          />
-        </div>
         <div className="split-layout">
           <div className="list-panel tasks-list">
-            <div className="group-heading list-tools flex items-center justify-between gap-row">
-              <ViewTools
-                sort={sort}
-                onSort={setSort}
-                filters={filters}
-                onFilter={setFilters}
-                items={all}
-                allowSnoozed
-              />
-            </div>
-            {!items.length ? (
-              <Empty
-                title={
-                  tab === 'completed'
-                    ? 'No completed tasks'
-                    : filters.query || filters.source
+            <CaseListToolbar
+              count={items.length}
+              unit="task"
+              historyLabel="Task history"
+              showHistory={showHistory}
+              onToggleHistory={toggleHistory}
+              sort={sort}
+              onSort={setSort}
+              filters={filters}
+              onFilter={setFilters}
+              items={showHistory ? completed : all}
+              allowSnoozed={!showHistory}
+            />
+            <div className="relative flow-root" ref={taskListRef}>
+              {attentionCount > 0 && (
+                <div className="group-heading flex items-center justify-between gap-row text-warning">
+                  <h4>Needs attention</h4>
+                  <span>
+                    {attentionCount} {attentionCount === 1 ? 'task' : 'tasks'}
+                  </span>
+                </div>
+              )}
+              {items.map((item, index) => (
+                <TaskRow
+                  key={item.id}
+                  item={item}
+                  selected={selected?.id === item.id}
+                  spaced={index === attentionCount && index > 0 && index < activeItems.length}
+                  onSelect={() => navigate('tasks', item.id)}
+                  onToggle={() => toggleCase(item)}
+                />
+              ))}
+              {!items.length && (
+                <Empty
+                  title={
+                    filters.query || filters.source
                       ? 'No matching tasks'
-                      : 'No open tasks'
-                }
-              />
-            ) : tab === 'completed' || sort !== 'priority' ? (
-              group(tab === 'completed' ? 'Completed' : 'Tasks', items)
-            ) : (
-              <>
-                {group('Needs attention', attention)}
-                {group('Up next', upcoming)}
-              </>
-            )}
+                      : showHistory
+                        ? 'No completed tasks'
+                        : 'No open tasks'
+                  }
+                />
+              )}
+            </div>
           </div>
           {selected ? (
-            <TaskDetail key={selected.id} item={selected} />
+            <TaskDetail key={selected.id} item={selected} onToggle={() => toggleCase(selected)} />
           ) : (
             <div className="panel detail-panel">
               <Empty title="Select a task" />

@@ -390,14 +390,8 @@
 }
 .digest-story .digest-acknowledge {
   position: absolute;
-  top: calc(18 * var(--overview-unit));
+  top: calc(24 * var(--overview-unit));
   right: clamp(10px, 1.2vw, 24px);
-  width: calc(32 * var(--overview-unit));
-  min-height: calc(32 * var(--overview-unit));
-}
-.digest-acknowledge img {
-  width: calc(18 * var(--overview-unit));
-  height: calc(18 * var(--overview-unit));
 }
 .quiet-empty {
   padding: 16px 0;
