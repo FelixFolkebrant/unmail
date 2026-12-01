@@ -24,6 +24,10 @@ export interface GmailHistory {
   nextPageToken?: string;
   history?: { messagesAdded?: { message: { id: string; threadId: string; labelIds?: string[] } }[] }[];
 }
+export function shouldArchive(category: string, uncertain: boolean) {
+  return category === 'unimportant' && !uncertain;
+}
+
 export class Gmail {
   private refreshes = new Map<string, Promise<Tokens>>();
   constructor(private store: Store) {}
@@ -106,7 +110,7 @@ export class Gmail {
     ]);
     const removeLabelIds = labels.filter((l) => managed.has(l.name) && l.id !== label?.id).map((l) => l.id);
     // Preserve existing archives and Sent. Only restore mail this app archived.
-    const archive = category === 'unimportant' && !uncertain;
+    const archive = shouldArchive(category, uncertain);
     if (archive) {
       removeLabelIds.push('INBOX');
       // Persist archive intent before the network call, including ambiguous timeouts.
