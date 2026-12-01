@@ -38,86 +38,93 @@ export function Settings() {
 
   return (
     <main className="workspace">
-      <ViewHeader title="Settings">
-        <Tabs
-          tabs={tabs}
-          value={tab.id}
-          onChange={(value) => navigate('settings', value === 'mailbox' ? '' : value)}
-        />
-      </ViewHeader>
-      <div className="panel settings-panel" role="tabpanel" aria-label={tab.label}>
-        {tab.id === 'errors' ? (
-          <MailboxErrors accountId={account.id} email={account.email} />
-        ) : tab.id === 'dev' ? (
-          <>
-            <h2>Local mailbox</h2>
-            <p className="configuration-note">
-              Clear cached mail, classifications, notes, document links, drafts, and merge history for{' '}
-              {account.email}.{!account.demo && ' Automatic sync pauses until you import messages again.'}
-            </p>
-            <Button
-              className="reset-mailbox"
-              busy={busy === 'reset'}
-              disabled={Boolean(busy)}
-              onClick={() => void run('reset').catch(ignoreError)}
-            >
-              <Trash2 size={15} />
-              Reset local mailbox
-            </Button>
-          </>
-        ) : account.demo ? (
-          <Empty title="Select a Gmail account to sync or import messages." />
-        ) : (
-          <>
-            <div className="row-between settings-mailbox-header">
-              <div>
-                <h2>{account.email}</h2>
-                {account.lastSync && <p className="small muted">Last synced {fullTime(account.lastSync)}</p>}
-              </div>
+      <ViewHeader title="Settings" />
+      <div className="panel workspace-surface settings-surface">
+        <div className="workspace-tabs">
+          <Tabs
+            tabs={tabs}
+            value={tab.id}
+            onChange={(value) => navigate('settings', value === 'mailbox' ? '' : value)}
+          />
+        </div>
+        <div className="settings-panel" role="tabpanel" aria-label={tab.label}>
+          {tab.id === 'errors' ? (
+            <MailboxErrors accountId={account.id} email={account.email} />
+          ) : tab.id === 'dev' ? (
+            <>
+              <h2>Local mailbox</h2>
+              <p className="configuration-note">
+                Clear cached mail, classifications, notes, document links, drafts, and merge history for{' '}
+                {account.email}.{!account.demo && ' Automatic sync pauses until you import messages again.'}
+              </p>
               <Button
-                busy={busy === 'sync'}
+                className="reset-mailbox"
+                busy={busy === 'reset'}
                 disabled={Boolean(busy)}
-                onClick={() => void run('sync').catch(ignoreError)}
+                onClick={() => void run('reset').catch(ignoreError)}
               >
-                <RefreshCw size={14} />
-                Sync now
+                <Trash2 size={15} />
+                Reset local mailbox
               </Button>
-            </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void run('backfill').catch(ignoreError);
-              }}
-            >
-              <label htmlFor="backfill-count">Backfill recent unclassified mail</label>
-              <div className="backfill-controls">
-                <input
-                  id="backfill-count"
-                  type="number"
-                  min="1"
-                  max="500"
-                  value={count || ''}
-                  onChange={(e) => setCount(Number(e.target.value))}
-                  required
-                />
+            </>
+          ) : account.demo ? (
+            <Empty title="Select a Gmail account to sync or import messages." />
+          ) : (
+            <>
+              <div className="settings-mailbox-header flex items-center justify-between gap-row">
+                <div>
+                  <h2>{account.email}</h2>
+                  {account.lastSync && (
+                    <p className="mt-[5px] text-caption text-muted">
+                      Last synced {fullTime(account.lastSync)}
+                    </p>
+                  )}
+                </div>
                 <Button
-                  type="submit"
-                  variant="primary"
-                  busy={busy === 'backfill'}
-                  disabled={Boolean(busy) || count < 1 || count > 500}
+                  busy={busy === 'sync'}
+                  disabled={Boolean(busy)}
+                  onClick={() => void run('sync').catch(ignoreError)}
                 >
-                  <Mail size={15} />
-                  Import messages
+                  <RefreshCw size={14} />
+                  Sync now
                 </Button>
               </div>
-            </form>
-            {!config.openrouter && (
-              <p className="configuration-note">
-                Add <code>OPENROUTER_API_KEY</code> and restart the server to sync and import messages.
-              </p>
-            )}
-          </>
-        )}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void run('backfill').catch(ignoreError);
+                }}
+              >
+                <label htmlFor="backfill-count">Backfill recent unclassified mail</label>
+                <div className="backfill-controls">
+                  <input
+                    id="backfill-count"
+                    type="number"
+                    min="1"
+                    max="500"
+                    value={count || ''}
+                    onChange={(e) => setCount(Number(e.target.value))}
+                    required
+                  />
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    busy={busy === 'backfill'}
+                    disabled={Boolean(busy) || count < 1 || count > 500}
+                  >
+                    <Mail size={15} />
+                    Import messages
+                  </Button>
+                </div>
+              </form>
+              {!config.openrouter && (
+                <p className="configuration-note">
+                  Add <code>OPENROUTER_API_KEY</code> and restart the server to sync and import messages.
+                </p>
+              )}
+            </>
+          )}
+        </div>
       </div>
     </main>
   );

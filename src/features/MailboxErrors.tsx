@@ -40,13 +40,13 @@ export function MailboxErrors({ accountId, email }: { accountId: string; email: 
   return (
     <>
       <h2>Error log</h2>
-      <p className="muted small">{email}</p>
+      <p className="text-caption text-muted">{email}</p>
       {error ? (
         <Empty title="Couldn’t load the mailbox error log.">
           <Button onClick={() => setRetry((value) => value + 1)}>Retry</Button>
         </Empty>
       ) : entries === undefined ? (
-        <p role="status" className="muted small">
+        <p role="status" className="text-caption text-muted">
           Loading error log…
         </p>
       ) : entries.length === 0 ? (
@@ -57,7 +57,7 @@ export function MailboxErrors({ accountId, email }: { accountId: string; email: 
             <details className="mailbox-error-entry" key={entry.id} open={index === 0}>
               <summary>
                 <strong>{entry.summary}</strong>
-                <span className="small muted">
+                <span className="text-caption text-muted">
                   {entry.lastSeenAt ? <LogTime value={entry.lastSeenAt} /> : 'Time unavailable'}
                   {entry.attempts > 1 && ` · ${entry.attempts} failed attempts`}
                 </span>

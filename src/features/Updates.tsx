@@ -1,23 +1,23 @@
-import { Check, Undo2 } from 'lucide-react';
+import { Check, CheckCheck, LoaderCircle } from 'lucide-react';
 import { useState } from 'react';
 import type { Case, Mail } from '../../shared/types';
 import { CaseMenu, FullMailDialog } from '../components/CaseActions';
 import { MailBody } from '../components/MailBody';
 import { SenderAvatar } from '../components/SenderAvatar';
 import {
-  Button,
+  CaseListToolbar,
+  CheckBox,
   Empty,
   emptyFilters,
   filterItems,
   IconButton,
-  Tabs,
   ViewHeader,
-  ViewTools,
 } from '../components/ui';
 import { api } from '../lib/api';
 import { relative, type Sort, sortCases, time } from '../lib/format';
-import { useCaseTab } from '../lib/navigation';
-import { ignoreError, useStore } from '../lib/store';
+import { useStore } from '../lib/store';
+import { isSeen, useCaseHistory } from './useCaseCompletion';
+import { useCaseReorderAnimation } from './useCaseReorderAnimation';
 
 function UpdateDetail({ item }: { item: Case }) {
   const { data } = useStore();
@@ -26,7 +26,7 @@ function UpdateDetail({ item }: { item: Case }) {
   const messages = data?.messages.filter((m) => threadIds.has(m.threadId)) || [];
   return (
     <aside className="panel detail-panel update-detail">
-      <div className="row-between detail-eyebrow">
+      <div className="detail-eyebrow flex items-center justify-between gap-row">
         <span>
           {item.source}
           {item.context && ` / ${item.context}`}
@@ -67,109 +67,132 @@ function UpdateDetail({ item }: { item: Case }) {
   );
 }
 export function Updates() {
-  const { data, navigate, selectedId, refresh, notify, patch } = useStore();
-  const [tab, setTab] = useCaseTab('unseen', (item) => (item.status === 'seen' ? 'seen' : 'unseen'));
+  const { data, navigate, selectedId, refresh, notify } = useStore();
+  const { showHistory, toggleHistory, retainCases, retainedCasesFor, toggleCase } = useCaseHistory(
+    isSeen,
+    'seen',
+    'unseen',
+  );
+  const listRef = useCaseReorderAnimation();
   const [sort, setSort] = useState<Sort>('priority');
   const [filters, setFilters] = useState(emptyFilters);
   const [busy, setBusy] = useState(false);
   const all = data?.cases.filter((c) => c.category === 'updates' && c.status !== 'uncertain') || [];
-  const unseen = all.filter((c) => c.status === 'unseen');
-  const items = sortCases(
-    filterItems(
-      all.filter((c) => (tab === 'unseen' ? c.status !== 'seen' : c.status === 'seen')),
-      filters,
-    ),
-    sort,
-  );
+  const seen = all.filter(isSeen);
+  const filtered = filterItems(showHistory ? seen : all, filters);
+  const activeItems = sortCases(showHistory ? filtered : filtered.filter((item) => !isSeen(item)), sort);
+  const items = showHistory ? activeItems : [...activeItems, ...retainedCasesFor(filtered)];
   const selected = items.find((i) => i.id === selectedId) || items[0];
   const markAll = async () => {
     setBusy(true);
+    const forgetFailed = retainCases(activeItems);
     try {
-      await Promise.all(items.map((i) => api(`/cases/${i.id}`, { status: 'seen' }, 'PATCH')));
+      const results = await Promise.allSettled(
+        activeItems.map((item) => api(`/cases/${item.id}`, { status: 'seen' }, 'PATCH')),
+      );
+      forgetFailed(activeItems.filter((_, index) => results[index].status === 'rejected'));
       await refresh();
-      notify('All updates marked seen');
-    } catch (e) {
-      notify(e instanceof Error ? e.message : 'Could not mark updates seen.', true);
+      const failure = results.find((result) => result.status === 'rejected');
+      if (failure)
+        notify(
+          failure.reason instanceof Error ? failure.reason.message : 'Could not mark updates seen.',
+          true,
+        );
     } finally {
       setBusy(false);
     }
   };
-  const tools = { sort, onSort: setSort, filters, onFilter: setFilters, items: all };
   return (
     <main className="workspace">
-      <ViewHeader title="Updates">
-        <Tabs
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            { id: 'unseen', label: 'Unseen', count: unseen.length },
-            { id: 'seen', label: 'Seen' },
-          ]}
-        />
-      </ViewHeader>
-      <div className="split-layout">
-        <div className="panel list-panel updates-list">
-          <div className="group-heading row-between list-tools">
-            {tab === 'unseen' && items.length > 0 && (
-              <Button busy={busy} onClick={() => void markAll()}>
-                <Check size={15} />
-                Mark all seen
-              </Button>
-            )}
-            <ViewTools {...tools} />
+      <ViewHeader title="Updates" />
+      <div className="panel workspace-surface split-surface">
+        <div className="split-layout">
+          <div className="list-panel updates-list">
+            <CaseListToolbar
+              count={items.length}
+              unit="update"
+              historyLabel="Update history"
+              showHistory={showHistory}
+              onToggleHistory={toggleHistory}
+              sort={sort}
+              onSort={setSort}
+              filters={filters}
+              onFilter={setFilters}
+              items={showHistory ? seen : all}
+            >
+              {!showHistory && (activeItems.length > 0 || busy) && (
+                <IconButton label="Mark all seen" disabled={busy} onClick={() => void markAll()}>
+                  {busy ? (
+                    <LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden="true" />
+                  ) : (
+                    <CheckCheck size={17} aria-hidden="true" />
+                  )}
+                </IconButton>
+              )}
+            </CaseListToolbar>
+            <div className="relative flow-root" ref={listRef}>
+              {items.length ? (
+                items.map((item) => {
+                  const checked = isSeen(item);
+                  const threads =
+                    data?.associations.filter((a) => a.caseId === item.id).map((a) => a.threadId) || [];
+                  const count = data?.messages.filter((m) => threads.includes(m.threadId)).length || 0;
+                  return (
+                    <div
+                      className={`update-row ${selected?.id === item.id ? 'selected' : ''}`}
+                      data-case-checked={checked}
+                      key={item.id}
+                    >
+                      <button
+                        type="button"
+                        className="digest-select"
+                        onClick={() => navigate('updates', item.id)}
+                        aria-pressed={selected?.id === item.id}
+                      >
+                        <SenderAvatar name={item.who} email={item.email} />
+                        <span className="digest-copy">
+                          <span>
+                            {item.who}
+                            {item.context && ` · ${item.context}`}
+                          </span>
+                          <strong className={checked ? 'text-muted' : undefined}>{item.title}</strong>
+                          <span>{item.summary}</span>
+                        </span>
+                        <small>
+                          Latest {relative(item.updatedAt)} · {count} {count === 1 ? 'email' : 'emails'}
+                        </small>
+                      </button>
+                      <CheckBox
+                        expanded
+                        checked={checked}
+                        className="mx-[13px]"
+                        label={`Mark ${item.title} ${checked ? 'unseen' : 'seen'}`}
+                        onChange={() => toggleCase(item)}
+                      />
+                    </div>
+                  );
+                })
+              ) : (
+                <Empty
+                  title={
+                    filters.query || filters.source
+                      ? 'No matching updates'
+                      : showHistory
+                        ? 'No seen updates'
+                        : 'No unseen updates'
+                  }
+                />
+              )}
+            </div>
           </div>
-          {items.length ? (
-            items.map((item) => {
-              const threads =
-                data?.associations.filter((a) => a.caseId === item.id).map((a) => a.threadId) || [];
-              const count = data?.messages.filter((m) => threads.includes(m.threadId)).length || 0;
-              return (
-                <div className={`update-row ${selected?.id === item.id ? 'selected' : ''}`} key={item.id}>
-                  <button
-                    type="button"
-                    className="digest-select"
-                    onClick={() => navigate('updates', item.id)}
-                    aria-pressed={selected?.id === item.id}
-                  >
-                    <SenderAvatar name={item.who} email={item.email} />
-                    <span className="digest-copy">
-                      <span>
-                        {item.who}
-                        {item.context && ` · ${item.context}`}
-                      </span>
-                      <strong>{item.title}</strong>
-                      <span>{item.summary}</span>
-                    </span>
-                    <small>
-                      Latest {relative(item.updatedAt)} · {count} {count === 1 ? 'email' : 'emails'}
-                    </small>
-                  </button>
-                  <IconButton
-                    label={`Mark ${item.title} ${item.status === 'seen' ? 'unseen' : 'seen'}`}
-                    onClick={() =>
-                      void patch(
-                        item,
-                        { status: item.status === 'seen' ? 'unseen' : 'seen' },
-                        item.status === 'seen' ? 'Marked unseen' : 'Group marked seen',
-                      ).catch(ignoreError)
-                    }
-                  >
-                    {item.status === 'seen' ? <Undo2 size={17} /> : <Check size={18} strokeWidth={2.6} />}
-                  </IconButton>
-                </div>
-              );
-            })
+          {selected ? (
+            <UpdateDetail key={selected.id} item={selected} />
           ) : (
-            <Empty title={tab === 'seen' ? 'No seen updates' : 'No unseen updates'} />
+            <div className="panel detail-panel">
+              <Empty title="Select an update" />
+            </div>
           )}
         </div>
-        {selected ? (
-          <UpdateDetail key={selected.id} item={selected} />
-        ) : (
-          <div className="panel detail-panel">
-            <Empty title="Select an update" />
-          </div>
-        )}
       </div>
     </main>
   );

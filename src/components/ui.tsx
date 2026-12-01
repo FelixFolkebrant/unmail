@@ -1,6 +1,10 @@
-import { Check, Inbox, LoaderCircle, X } from 'lucide-react';
+import { cva, type VariantProps } from 'class-variance-authority';
+import { clsx } from 'clsx';
+import { ArrowDownUp, Check, History, Inbox, LoaderCircle, X } from 'lucide-react';
 import {
+  type AnchorHTMLAttributes,
   type ButtonHTMLAttributes,
+  type ComponentPropsWithRef,
   type ReactNode,
   useEffect,
   useId,
@@ -10,17 +14,38 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import type { Case } from '../../shared/types';
+import { cn } from '../lib/classes';
 import type { Sort } from '../lib/format';
 import { usePresence } from '../lib/usePresence';
 
+const textLinkStyles =
+  'button-link inline-flex min-h-[24px] items-center gap-[6px] bg-transparent p-0 text-[12px] font-medium text-ink [&:hover]:underline [&:hover]:underline-offset-[4px]';
+
+const buttonStyles = cva(
+  'button inline-flex min-h-[36px] items-center justify-start gap-[8px] rounded-control px-[13px] py-[9px] text-control leading-control font-medium whitespace-nowrap [transition:background_150ms] motion-reduce:[transition:none]',
+  {
+    variants: {
+      variant: {
+        primary: 'bg-accent text-paper [&:hover:not(:disabled)]:bg-accent-hover',
+        secondary: 'bg-soft text-ink [&:hover:not(:disabled)]:bg-line',
+        ghost: 'bg-transparent text-ink [&:hover:not(:disabled)]:bg-soft',
+        link: [textLinkStyles, '[&:hover:not(:disabled)]:bg-soft'],
+      },
+    },
+    defaultVariants: { variant: 'secondary' },
+  },
+);
+
+type ButtonVariant = NonNullable<VariantProps<typeof buttonStyles>['variant']>;
+
 export function Button({
-  variant = 'secondary',
-  className = '',
+  variant,
+  className,
   children,
   busy,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'primary' | 'secondary' | 'ghost';
+  variant?: ButtonVariant;
   busy?: boolean;
 }) {
   return (
@@ -28,30 +53,52 @@ export function Button({
       type="button"
       {...props}
       disabled={props.disabled || busy}
-      className={`button ${variant} ${className}`}
+      className={cn(buttonStyles({ variant }), className)}
     >
-      {busy && <LoaderCircle size={16} className="spin" />}
+      {busy && <LoaderCircle size={16} className="motion-safe:animate-spin" />}
       {children}
     </button>
   );
 }
+export function ButtonLink({
+  variant,
+  className,
+  ...props
+}: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; variant?: ButtonVariant }) {
+  return (
+    <a
+      {...props}
+      className={cn(variant === 'link' ? textLinkStyles : buttonStyles({ variant }), className)}
+    />
+  );
+}
+
 export function IconButton({
   label,
   children,
-  className = '',
+  className,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
+}: ComponentPropsWithRef<'button'> & { label: string }) {
   return (
-    <button type="button" {...props} className={`icon-button ${className}`} aria-label={label} title={label}>
+    <button
+      type="button"
+      {...props}
+      className={cn(
+        'icon-button inline-flex min-h-[32px] w-[32px] shrink-0 items-center justify-center rounded-control p-[4px] text-muted [&:hover]:bg-soft [&:hover]:text-ink',
+        className,
+      )}
+      aria-label={label}
+      title={label}
+    >
       {children}
     </button>
   );
 }
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="empty">
+    <div className="flex flex-col items-center justify-center gap-[16px] px-[20px] py-[70px] text-center text-slate">
       <Inbox size={30} strokeWidth={1.5} />
-      <p>{title}</p>
+      <p className="text-[14px] text-muted">{title}</p>
       {children}
     </div>
   );
@@ -164,7 +211,7 @@ export function Modal({
   return createPortal(
     <dialog
       ref={ref}
-      className={`modal ${className}`}
+      className={clsx('modal', className)}
       aria-labelledby={titleId}
       inert={!open}
       aria-hidden={!open || undefined}
@@ -202,7 +249,8 @@ export function Popover({
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+      // A menu action can replace its button before the event reaches the document.
+      if (ref.current && !e.composedPath().includes(ref.current)) setOpen(false);
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -218,7 +266,7 @@ export function Popover({
     };
   }, [open]);
   return (
-    <div className={`popover-wrap ${className}`} ref={ref}>
+    <div className={clsx('popover-wrap', className)} ref={ref}>
       {trigger(() => setOpen((v) => !v), open)}
       {present && (
         <div
@@ -240,13 +288,24 @@ export function CheckBox({
   checked,
   label,
   onChange,
+  className,
+  expanded,
 }: {
   checked: boolean;
   label: string;
   onChange: () => void;
+  className?: string;
+  expanded?: boolean;
 }) {
   return (
-    <label className={`checkbox ${checked ? 'checked' : ''}`}>
+    <label
+      className={cn(
+        'checkbox grid size-[18px] shrink-0 place-items-center rounded-[4px] border p-0 [&:hover]:border-ink',
+        checked ? 'border-accent bg-accent text-paper' : 'border-control-line text-ink',
+        expanded && 'relative cursor-pointer after:absolute after:inset-[-14px]',
+        className,
+      )}
+    >
       <input type="checkbox" className="sr-only" checked={checked} aria-label={label} onChange={onChange} />
       {checked && <Check size={15} />}
     </label>
@@ -256,47 +315,107 @@ export interface Filters {
   query: string;
   source: string;
   snoozed: boolean;
+  jobs: boolean;
 }
-export const emptyFilters: Filters = { query: '', source: '', snoozed: false };
+export const emptyFilters: Filters = { query: '', source: '', snoozed: false, jobs: false };
 export function filterItems(items: Case[], filters: Filters) {
   return items.filter(
     (i) =>
       `${i.title} ${i.who} ${i.summary} ${i.context}`.toLowerCase().includes(filters.query.toLowerCase()) &&
-      (!filters.source || i.source === filters.source),
+      (!filters.source || i.source === filters.source) &&
+      (!filters.jobs || /job|application/i.test(i.kind)),
   );
 }
-interface ViewToolsProps {
-  sort?: Sort;
-  onSort?: (s: Sort) => void;
-  filters?: Filters;
-  onFilter?: (filters: Filters) => void;
-  items?: Case[];
-  allowSnoozed?: boolean;
+
+const sortOptions: { value: Sort; label: string }[] = [
+  { value: 'priority', label: 'Sort by priority' },
+  { value: 'latest', label: 'Newest first' },
+  { value: 'oldest', label: 'Oldest first' },
+  { value: 'name', label: 'Sort by name' },
+];
+
+function SortButton({ sort, onSort }: { sort: Sort; onSort: (sort: Sort) => void }) {
+  return (
+    <Popover
+      className="sort-menu"
+      trigger={(toggle, open) => (
+        <IconButton label="Sort items" aria-expanded={open} onClick={toggle}>
+          <ArrowDownUp size={17} strokeWidth={1.8} aria-hidden="true" />
+        </IconButton>
+      )}
+    >
+      <div className="menu">
+        {sortOptions.map(({ value, label }) => (
+          <button
+            type="button"
+            key={value}
+            aria-pressed={sort === value}
+            data-close
+            onClick={(event) => {
+              onSort(value);
+              event.currentTarget.closest('.sort-menu')?.querySelector('button')?.focus();
+            }}
+          >
+            {label}
+            {sort === value && <Check size={15} className="ml-auto" aria-hidden="true" />}
+          </button>
+        ))}
+      </div>
+    </Popover>
+  );
 }
 
-export function ViewTools({ sort, onSort, filters, onFilter, items = [], allowSnoozed }: ViewToolsProps) {
-  const activeFilters = filters && (filters.query || filters.source || filters.snoozed);
+interface CaseListToolbarProps {
+  count: number;
+  unit: string;
+  historyLabel: string;
+  showHistory: boolean;
+  onToggleHistory: () => void;
+  sort: Sort;
+  onSort: (s: Sort) => void;
+  filters: Filters;
+  onFilter: (filters: Filters) => void;
+  items: Case[];
+  allowSnoozed?: boolean;
+  allowJobs?: boolean;
+  children?: ReactNode;
+}
+
+export function CaseListToolbar({
+  count,
+  unit,
+  historyLabel,
+  showHistory,
+  onToggleHistory,
+  sort,
+  onSort,
+  filters,
+  onFilter,
+  items,
+  allowSnoozed,
+  allowJobs,
+  children,
+}: CaseListToolbarProps) {
+  const activeFilters = filters.query || filters.source || (allowSnoozed && filters.snoozed) || filters.jobs;
   return (
-    <div className="header-tools">
-      {onSort && (
-        <label className="sort-select">
-          <span className="sr-only">Sort items</span>
-          <select aria-label="Sort items" value={sort} onChange={(e) => onSort(e.target.value as Sort)}>
-            <option value="priority">Sort by priority</option>
-            <option value="latest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-            <option value="name">Sort by name</option>
-          </select>
-        </label>
-      )}
-      {filters && onFilter && (
+    <div className="group-heading list-tools flex items-center justify-between gap-row">
+      <div className="flex items-center gap-2">
+        {showHistory && <h2 className="font-medium text-ink">History</h2>}
+        <span>
+          {count} {unit}
+          {count === 1 ? '' : 's'}
+        </span>
+      </div>
+      <div className="header-tools">
+        {children}
+        <SortButton sort={sort} onSort={onSort} />
         <Popover
           trigger={(toggle, open) => (
             <IconButton
               label="Filter items"
               aria-expanded={open}
               onClick={toggle}
-              className={activeFilters ? 'filter-active' : ''}
+              className={clsx(activeFilters && 'filter-active bg-selected text-ink [&:hover]:bg-selected')}
             >
               <span className="interface-icon icon-filter" aria-hidden="true" />
             </IconButton>
@@ -333,6 +452,16 @@ export function ViewTools({ sort, onSort, filters, onFilter, items = [], allowSn
                 Show snoozed
               </label>
             )}
+            {allowJobs && (
+              <label className="inline-label">
+                <input
+                  type="checkbox"
+                  checked={filters.jobs}
+                  onChange={(e) => onFilter({ ...filters, jobs: e.target.checked })}
+                />
+                Job applications only
+              </label>
+            )}
             {activeFilters && (
               <Button variant="ghost" onClick={() => onFilter(emptyFilters)}>
                 Clear filters
@@ -340,31 +469,24 @@ export function ViewTools({ sort, onSort, filters, onFilter, items = [], allowSn
             )}
           </div>
         </Popover>
-      )}
+        <IconButton
+          label={historyLabel}
+          aria-pressed={showHistory}
+          className="aria-pressed:bg-selected aria-pressed:text-ink"
+          onClick={onToggleHistory}
+        >
+          <History size={17} strokeWidth={1.8} aria-hidden="true" />
+        </IconButton>
+      </div>
     </div>
   );
 }
 
-export function ViewHeader({
-  title,
-  count,
-  children,
-  ...tools
-}: ViewToolsProps & {
-  title: string;
-  count?: string;
-  children?: ReactNode;
-}) {
+export function ViewHeader({ title, count }: { title: string; count?: string }) {
   return (
-    <header className={`view-header painted ${count ? 'with-count' : ''}`}>
-      <div className="header-top">
-        <div>
-          <h1>{title}</h1>
-          {count && <p className="header-count">{count}</p>}
-        </div>
-        <ViewTools {...tools} />
-      </div>
-      {children}
+    <header className="view-header painted">
+      <h1>{title}</h1>
+      {count && <p className="text-right text-control">{count}</p>}
     </header>
   );
 }

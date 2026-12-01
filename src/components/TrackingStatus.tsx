@@ -14,12 +14,19 @@ export function trackingPresentation(item: Case) {
 }
 
 export function TrackingStatus({ item }: { item: Case }) {
-  return <span className="tracking-status">{trackingPresentation(item).label}</span>;
+  const { label, state } = trackingPresentation(item);
+  return (
+    <span className="tracking-status" data-state={state}>
+      {label}
+    </span>
+  );
 }
 
 export function TrackingIcon({ item }: { item: Case }) {
-  const { Icon } = trackingPresentation(item);
-  return <Icon size={15} aria-hidden="true" />;
+  const { state, Icon } = trackingPresentation(item);
+  const asset =
+    state === 'ready' ? 'pin' : state === 'shipping' ? 'truck' : state === 'review' ? 'review' : null;
+  return asset ? <img src={`/icons/pantheon/${asset}.svg`} alt="" /> : <Icon size={15} aria-hidden="true" />;
 }
 
 export function TrackingHistory({ item }: { item: Case }) {
@@ -28,7 +35,7 @@ export function TrackingHistory({ item }: { item: Case }) {
   const current = stages.indexOf(item.tracking?.stage || '');
   const ongoing = state !== 'ready' && state !== 'resolved';
   return (
-    <span className="stage-track" aria-hidden="true">
+    <span className="stage-track" data-state={state} aria-hidden="true">
       {stages.map((stage, index) => (
         <i
           key={stage}

@@ -1,11 +1,4 @@
 /* Conversation workspace */
-.conversation-app {
-  background: var(--color-paper);
-}
-.conversation-app .sidebar {
-  background: var(--color-paper);
-  border-right: 1px solid var(--color-line);
-}
 .conversations-workspace {
   min-width: 0;
   display: grid;
@@ -23,25 +16,29 @@
   flex-direction: column;
   overflow: hidden;
 }
-.conversation-list > header {
-  margin: 14px 10px 0;
-  padding: 20px 13px 0;
-  border-radius: 4px;
+.conversation-list-tools {
+  position: relative;
+  z-index: 4;
 }
-.conversation-list .painted h1 {
-  font-size: 37px;
+.conversation-banner {
+  --art-shade: linear-gradient(90deg, --alpha(var(--color-brand) / 55%), --alpha(var(--color-brand) / 25%));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 66px;
+  padding: 18px 22px 8px 25px;
 }
-.conversation-list .header-count {
-  margin-top: 12px;
-  font-size: 12px;
+.conversation-banner h1 {
+  font: 600 31px / 1 var(--font-display);
+  letter-spacing: -0.02em;
 }
 .conversation-list .tabs {
-  margin-top: 20px;
-  gap: 20px;
+  gap: clamp(8px, 1.15vw, 18px);
+  margin: 0 12px;
 }
 .conversation-list .tabs button {
   font-size: 12px;
-  padding-bottom: 14px;
 }
 .conversation-rows {
   padding: 12px 12px;
@@ -70,11 +67,12 @@
 }
 .conversation-avatars {
   --avatar-size: 30px;
+  --avatar-overlap: 12px;
   display: grid;
   flex: 0 0 auto;
 }
 .conversation-avatars:has(> :nth-child(2)) {
-  width: calc(var(--avatar-size) + 12px);
+  width: calc(var(--avatar-size) + var(--avatar-overlap));
   height: calc(var(--avatar-size) + 10px);
 }
 .conversation-avatars > .sender-avatar {
@@ -92,7 +90,7 @@
 }
 .conversation-row strong {
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
 }
 .conversation-row time {
   font-size: 11px;
@@ -109,19 +107,10 @@
   flex: 1;
   min-width: 0;
 }
-.conversation-row-copy > .row-between {
-  align-items: baseline;
-}
-.conversation-row-copy > .row-between > h3 {
+.conversation-row-heading > h3 {
   margin-top: 0;
   font-weight: 600;
   overflow-wrap: anywhere;
-}
-.conversation-row-copy > .row-between > strong {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .conversation-row-copy > p {
   margin-top: 5px;
@@ -152,9 +141,6 @@
   padding: 16px var(--thread-gutter);
   background: var(--color-paper);
   border-bottom: 1px solid var(--color-line);
-}
-.thread-back {
-  display: none;
 }
 .thread-heading {
   flex: 1;
@@ -232,10 +218,6 @@
   position: relative;
   flex: 0 0 auto;
   margin-top: 19px;
-}
-.message-actions > .icon-button {
-  width: 25px;
-  min-height: 26px;
 }
 .message-actions .popover {
   top: calc(100% + 6px);
@@ -321,13 +303,13 @@
 .thread-bubble {
   background: var(--color-paper);
   border: 1px solid var(--color-line);
-  border-radius: 4px 15px 15px 15px;
+  border-radius: 4px var(--radius-panel) var(--radius-panel) var(--radius-panel);
   padding: 10px 13px;
 }
 .outgoing .thread-bubble {
   background: var(--color-reply-soft);
-  border-color: var(--color-line-strong);
-  border-radius: 15px 4px 15px 15px;
+  border-color: var(--color-accent-soft);
+  border-radius: var(--radius-panel) 4px var(--radius-panel) var(--radius-panel);
 }
 .mail-body {
   white-space: pre-wrap;
@@ -368,16 +350,12 @@
 .reply-composer {
   padding: 12px 13px;
   border: 1px solid var(--color-line);
-  border-radius: 13px;
+  border-radius: var(--radius-panel);
   background: var(--color-paper);
 }
 .reply-heading {
   font-size: 12px;
   font-weight: 500;
-}
-.reply-heading .muted {
-  font-size: 11px;
-  font-weight: 400;
 }
 .draft-input {
   width: 100%;
@@ -414,9 +392,6 @@
   display: flex;
   align-items: center;
   gap: 5px;
-}
-.composer-tools > .icon-button {
-  width: 25px;
 }
 .composer-tools .button {
   color: var(--color-muted);
@@ -563,7 +538,7 @@
 .context-empty {
   margin: 2px 0 4px;
 }
-.context-section-content .text-link {
+.context-section-content .button-link {
   justify-self: start;
   font-size: 12px;
 }
@@ -682,13 +657,136 @@
   bottom: 7px;
 }
 
-.conversation-list > header .icon-button {
-  min-height: 26px;
-  height: 26px;
-}
 .composer-tools .popover {
   left: 0;
   right: auto;
   top: auto;
   bottom: calc(100% + 6px);
+}
+
+@media (min-width: 1650px) {
+  .conversations-workspace.with-context {
+    grid-template-columns: 320px minmax(0, 1fr) 290px;
+  }
+}
+
+@media (max-width: 1250px) {
+  .conversations-workspace.with-context,
+  .conversations-workspace {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+  .conversation-context {
+    position: fixed;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 280px;
+    z-index: 35;
+    box-shadow: -10px 0 40px --alpha(var(--color-ink) / 9%);
+  }
+  .context-tabs {
+    position: relative;
+    padding-right: 40px;
+  }
+  .context-close {
+    position: absolute;
+    right: 4px;
+    top: 31px;
+    display: flex;
+  }
+}
+
+@media (max-width: 900px) {
+  .conversations-workspace.with-context,
+  .conversations-workspace {
+    grid-template-columns: 250px minmax(0, 1fr);
+  }
+  .conversation-list .tabs button {
+    font-size: 11px;
+  }
+  .composer-toolbar {
+    flex-wrap: wrap;
+  }
+  .composer-toolbar > .button {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 680px) {
+  .conversations-workspace.with-context,
+  .conversations-workspace {
+    display: flex;
+  }
+  .conversation-list {
+    flex: 1;
+    border-right: 0;
+  }
+  .conversation-list .tabs {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .conversation-thread {
+    display: none;
+  }
+  .thread-selected .conversation-list {
+    display: none;
+  }
+  .thread-selected .conversation-thread {
+    --thread-gutter: 12px;
+    display: flex;
+    flex: 1;
+  }
+  .thread-header {
+    padding: 11px 8px;
+    gap: 5px;
+  }
+  .thread-heading h1 {
+    font-size: 16px;
+  }
+  .thread-actions {
+    gap: 0;
+  }
+  .thread-actions .icon-button,
+  .thread-actions .thread-done {
+    width: 28px;
+    justify-content: center;
+    padding: 4px;
+  }
+  .thread-done span {
+    display: none;
+  }
+  .thread-message,
+  .thread-message:has(.formatted) {
+    max-width: 96%;
+  }
+  .message-avatar {
+    width: 25px;
+    height: 25px;
+  }
+  .thread-bubble {
+    padding: 9px 10px;
+  }
+  .conversation-row {
+    padding: 15px 12px;
+  }
+  .conversation-row strong,
+  .conversation-row h3 {
+    font-size: 14px;
+  }
+  .conversation-context {
+    width: min(300px, calc(100vw - 54px));
+  }
+  .reply-heading {
+    font-size: 11px;
+  }
+  .composer-tools .button span {
+    font-size: 11px;
+  }
+  .composer-toolbar > .button {
+    min-width: 140px;
+    font-size: 12px;
+  }
+  .conversation-row {
+    min-height: 102px;
+  }
 }

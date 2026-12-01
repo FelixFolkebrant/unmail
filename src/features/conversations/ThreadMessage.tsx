@@ -73,7 +73,12 @@ export function ThreadMessage({
       <Popover
         className="message-actions"
         trigger={(toggle, open) => (
-          <IconButton label="Message actions" aria-expanded={open} onClick={toggle}>
+          <IconButton
+            label="Message actions"
+            className="min-h-[26px] w-[25px]"
+            aria-expanded={open}
+            onClick={toggle}
+          >
             <MoreHorizontal size={17} />
           </IconButton>
         )}

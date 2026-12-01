@@ -1,8 +1,9 @@
+import { clsx } from 'clsx';
 import { Check, LogOut, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { initials } from '../lib/format';
 import { ignoreError, useStore } from '../lib/store';
-import { IconButton, Modal } from './ui';
+import { ButtonLink, IconButton, Modal } from './ui';
 
 export function AccountDialog({ onClose }: { onClose: () => void }) {
   const { data, selectAccount, mutate, notify } = useStore();
@@ -23,7 +24,7 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
     <Modal title="Accounts" onClose={onClose} className="accounts-modal">
       <div className="account-list">
         {data.accounts.map((a) => (
-          <div className={`account-option ${a.id === account.id ? 'selected' : ''}`} key={a.id}>
+          <div className={clsx('account-option', { selected: a.id === account.id })} key={a.id}>
             <button
               type="button"
               disabled={busy}
@@ -52,10 +53,10 @@ export function AccountDialog({ onClose }: { onClose: () => void }) {
           </div>
         ))}
       </div>
-      <a className="button secondary add-account" href="/api/auth/google">
+      <ButtonLink className="add-account" href="/api/auth/google">
         <Plus size={16} />
         Add Gmail account
-      </a>
+      </ButtonLink>
       {!data.config.google && (
         <p className="configuration-note">
           Add Google OAuth credentials to <code>.env</code>, then restart the server to connect.

@@ -4,10 +4,20 @@ import type { Case } from '../../shared/types';
 import { isClosed } from '../../shared/types';
 import { CaseMenu, OriginalButton } from '../components/CaseActions';
 import { TrackingStatus, trackingPresentation } from '../components/TrackingStatus';
-import { Button, Empty, emptyFilters, filterItems, Tabs, ViewHeader, ViewTools } from '../components/ui';
+import {
+  Button,
+  ButtonLink,
+  CaseListToolbar,
+  CheckBox,
+  Empty,
+  emptyFilters,
+  filterItems,
+  ViewHeader,
+} from '../components/ui';
 import { due, fullTime, relative, type Sort, shortDate, sortCases } from '../lib/format';
-import { useCaseTab } from '../lib/navigation';
-import { ignoreError, useStore } from '../lib/store';
+import { useStore } from '../lib/store';
+import { useCaseHistory } from './useCaseCompletion';
+import { useCaseReorderAnimation } from './useCaseReorderAnimation';
 
 function Stages({
   item,
@@ -42,15 +52,14 @@ function Stages({
     </div>
   );
 }
-function TrackingDetail({ item }: { item: Case }) {
-  const { patch } = useStore();
+function TrackingDetail({ item, onToggle }: { item: Case; onToggle: () => void }) {
   const tracking = item.tracking;
   const complete = isClosed(item);
   const [stage, setStage] = useState(tracking?.stage || '');
   const pickup = tracking?.stage === 'Ready for pickup';
   return (
     <aside className="panel detail-panel tracking-detail">
-      <div className="row-between detail-eyebrow">
+      <div className="detail-eyebrow flex items-center justify-between gap-row">
         <span>
           {item.kind} / {item.source}
         </span>
@@ -58,7 +67,7 @@ function TrackingDetail({ item }: { item: Case }) {
       </div>
       <h2>{item.title}</h2>
       {tracking?.deadline && !complete && (
-        <div className={`status-banner ${pickup ? 'attention' : ''}`}>
+        <div className={`status-banner ${pickup ? 'ready' : ''}`}>
           <span>{pickup ? '!' : <Clock3 size={16} />}</span>
           {pickup ? `Collect by ${shortDate(tracking.deadline)}` : `Expected ${due(tracking.deadline)}`}
         </div>
@@ -73,7 +82,7 @@ function TrackingDetail({ item }: { item: Case }) {
         <section className="detail-section pickup-location">
           <h4>Pickup location</h4>
           <h3>{tracking.location}</h3>
-          <p className="muted">{tracking.address}</p>
+          <p className="text-muted">{tracking.address}</p>
         </section>
       )}
       <section className="detail-section tracking-events">
@@ -81,7 +90,7 @@ function TrackingDetail({ item }: { item: Case }) {
         <Stages item={item} selectedStage={stage} onSelect={setStage} />
         <div className="event-card">
           <h3>{stage || item.kind}</h3>
-          <p className="small muted">
+          <p className="text-caption text-muted">
             {fullTime(item.updatedAt)}
             {tracking?.carrier && ` · ${tracking.carrier}`}
           </p>
@@ -91,10 +100,10 @@ function TrackingDetail({ item }: { item: Case }) {
       </section>
       <div className="detail-buttons">
         {item.action?.url ? (
-          <a href={item.action.url} target="_blank" rel="noreferrer" className="button primary">
+          <ButtonLink href={item.action.url} target="_blank" rel="noreferrer" variant="primary">
             {item.action.label}
             <ArrowUpRight size={15} />
-          </a>
+          </ButtonLink>
         ) : (
           <OriginalButton
             item={item}
@@ -102,15 +111,7 @@ function TrackingDetail({ item }: { item: Case }) {
             label={pickup ? 'View pickup instructions' : 'View latest email'}
           />
         )}
-        <Button
-          onClick={() =>
-            void patch(
-              item,
-              { status: complete ? 'open' : 'resolved' },
-              complete ? 'Tracking reopened' : pickup ? 'Marked collected' : 'Marked resolved',
-            ).catch(ignoreError)
-          }
-        >
+        <Button onClick={onToggle}>
           {complete ? <RotateCcw size={16} /> : <Check size={16} />}
           {complete ? 'Reopen tracking' : pickup ? 'Mark collected' : 'Mark resolved'}
         </Button>
@@ -120,94 +121,111 @@ function TrackingDetail({ item }: { item: Case }) {
 }
 export function TrackingView() {
   const { data, navigate, selectedId } = useStore();
-  const [tab, setTab] = useCaseTab('all', (item, current) =>
-    isClosed(item) ? 'resolved' : current === 'resolved' ? 'all' : current,
-  );
+  const { showHistory, toggleHistory, retainedCasesFor, toggleCase } = useCaseHistory(isClosed, 'resolved');
+  const listRef = useCaseReorderAnimation();
   const [sort, setSort] = useState<Sort>('priority');
   const [filters, setFilters] = useState(emptyFilters);
   const all = data?.cases.filter((c) => c.category === 'tracking' && c.status !== 'uncertain') || [];
-  const items = sortCases(
-    filterItems(
-      all.filter((c) =>
-        tab === 'resolved'
-          ? isClosed(c)
-          : !isClosed(c) && (tab !== 'jobs' || /job|application/i.test(c.kind)),
-      ),
-      filters,
-    ),
-    sort,
-  );
+  const resolved = all.filter(isClosed);
+  const filtered = filterItems(showHistory ? resolved : all, filters);
+  const activeItems = sortCases(showHistory ? filtered : filtered.filter((item) => !isClosed(item)), sort);
+  const items = showHistory ? activeItems : [...activeItems, ...retainedCasesFor(filtered)];
   const selected = items.find((i) => i.id === selectedId) || items[0];
   return (
-    <main className="workspace tracking-workspace">
-      <ViewHeader title="Tracking">
-        <Tabs
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            { id: 'all', label: 'All tracking' },
-            { id: 'jobs', label: 'Job applications' },
-            { id: 'resolved', label: 'Resolved' },
-          ]}
-        />
-      </ViewHeader>
-      <div className="split-layout">
-        <div className="panel list-panel tracking-list">
-          <div className="group-heading row-between list-tools">
-            <ViewTools sort={sort} onSort={setSort} filters={filters} onFilter={setFilters} items={all} />
-          </div>
-          <div className="group-heading row-between">
-            <h4>Latest movement</h4>
-            <span>Last update</span>
-          </div>
-          {items.length ? (
-            items.map((item) => {
-              const pickup = item.tracking?.stage === 'Ready for pickup';
-              const { Icon } = trackingPresentation(item);
-              return (
-                <button
-                  type="button"
-                  key={item.id}
-                  className={`tracking-row ${selected?.id === item.id ? 'selected' : ''}`}
-                  onClick={() => navigate('tracking', item.id)}
-                  aria-pressed={selected?.id === item.id}
-                >
-                  <span className="tracking-icon">
-                    <Icon size={21} aria-hidden="true" />
-                  </span>
-                  <div className="tracking-row-body">
-                    <div className="row-between">
-                      <h3>{item.title}</h3>
-                      <small>{relative(item.updatedAt)}</small>
+    <main className="workspace">
+      <ViewHeader title="Tracking" />
+      <div className="panel workspace-surface split-surface">
+        <div className="split-layout">
+          <div className="list-panel tracking-list">
+            <CaseListToolbar
+              count={items.length}
+              unit="item"
+              historyLabel="Tracking history"
+              showHistory={showHistory}
+              onToggleHistory={toggleHistory}
+              sort={sort}
+              onSort={setSort}
+              filters={filters}
+              onFilter={setFilters}
+              items={showHistory ? resolved : all}
+              allowJobs
+            />
+            <div className="relative flow-root" ref={listRef}>
+              {items.length ? (
+                items.map((item) => {
+                  const pickup = item.tracking?.stage === 'Ready for pickup';
+                  const checked = isClosed(item);
+                  const { Icon } = trackingPresentation(item);
+                  return (
+                    <div
+                      key={item.id}
+                      className={`tracking-row ${selected?.id === item.id ? 'selected' : ''}`}
+                      data-case-checked={checked}
+                    >
+                      <button
+                        type="button"
+                        className="tracking-select"
+                        onClick={() => navigate('tracking', item.id)}
+                        aria-pressed={selected?.id === item.id}
+                      >
+                        <span className="tracking-icon">
+                          <Icon size={21} aria-hidden="true" />
+                        </span>
+                        <div className="tracking-row-body">
+                          <div className="tracking-row-meta flex items-center justify-between gap-row">
+                            <h3 className={checked ? 'text-muted' : undefined}>{item.title}</h3>
+                            <small>{relative(item.updatedAt)}</small>
+                          </div>
+                          <p>
+                            {item.who}
+                            {item.context && ` · ${item.context}`}
+                          </p>
+                          <div className="tracking-row-meta flex items-center justify-between gap-row">
+                            <TrackingStatus item={item} />
+                            {item.tracking?.deadline && !checked && (
+                              <small>
+                                {pickup ? 'Collect by' : 'Expected'} {shortDate(item.tracking.deadline)}
+                              </small>
+                            )}
+                          </div>
+                          <Stages item={item} />
+                        </div>
+                      </button>
+                      <CheckBox
+                        expanded
+                        checked={checked}
+                        className="mx-[13px] mt-[18px]"
+                        label={
+                          checked
+                            ? `Reopen ${item.title}`
+                            : `Mark ${item.title} ${pickup ? 'collected' : 'resolved'}`
+                        }
+                        onChange={() => toggleCase(item)}
+                      />
                     </div>
-                    <p>
-                      {item.who}
-                      {item.context && ` · ${item.context}`}
-                    </p>
-                    <div className="row-between">
-                      <TrackingStatus item={item} />
-                      {item.tracking?.deadline && (
-                        <small>
-                          {pickup ? 'Collect by' : 'Expected'} {shortDate(item.tracking.deadline)}
-                        </small>
-                      )}
-                    </div>
-                    <Stages item={item} />
-                  </div>
-                </button>
-              );
-            })
+                  );
+                })
+              ) : (
+                <Empty
+                  title={
+                    filters.query || filters.source || filters.jobs
+                      ? 'No matching tracking items'
+                      : showHistory
+                        ? 'No resolved tracking'
+                        : 'No tracking items'
+                  }
+                />
+              )}
+            </div>
+          </div>
+          {selected ? (
+            <TrackingDetail item={selected} key={selected.id} onToggle={() => toggleCase(selected)} />
           ) : (
-            <Empty title={tab === 'resolved' ? 'No resolved tracking' : 'No tracking items'} />
+            <div className="panel detail-panel">
+              <Empty title="Select a tracking item" />
+            </div>
           )}
         </div>
-        {selected ? (
-          <TrackingDetail item={selected} key={selected.id} />
-        ) : (
-          <div className="panel detail-panel">
-            <Empty title="Select a tracking item" />
-          </div>
-        )}
       </div>
     </main>
   );

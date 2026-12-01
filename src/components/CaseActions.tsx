@@ -1,21 +1,24 @@
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import {
   ArrowUpRight,
   Check,
+  ChevronRight,
   FlaskConical,
+  FolderInput,
   Link2,
   Mail as MailIcon,
   MoreHorizontal,
   RotateCcw,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { type Case, categories, categoryLabels, isClosed, type Mail } from '../../shared/types';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
+import { type Case, type Category, categoryLabels, isClosed, type Mail } from '../../shared/types';
 import { api } from '../lib/api';
 import { fullTime, shortDate } from '../lib/format';
 import { ignoreError, useStore } from '../lib/store';
 import { ClassificationPreviewDialog } from './ClassificationPreviewDialog';
 import { MailBody } from './MailBody';
 import { SenderAvatar } from './SenderAvatar';
-import { Button, IconButton, Modal, Popover } from './ui';
+import { Button, ButtonLink, IconButton, Modal } from './ui';
 
 export function gmailThreadUrl(thread: string, email = '') {
   return `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(email)}#all/${thread}`;
@@ -67,14 +70,14 @@ function OriginalMail({ message, onTry }: { message: Mail; onTry?: () => void })
   const { data } = useStore();
   return (
     <article className="original-mail">
-      <div className="row-between">
+      <div className="flex items-center justify-between gap-row">
         <div className="original-sender">
           <SenderAvatar name={message.from} email={message.fromEmail} />
-          <strong>{message.from}</strong>
+          <strong className="text-[14px] font-semibold">{message.from}</strong>
         </div>
-        <span className="muted small">{fullTime(message.receivedAt)}</span>
+        <span className="text-caption text-muted">{fullTime(message.receivedAt)}</span>
       </div>
-      <p className="muted small">
+      <p className="mt-[8px] mb-[20px] text-caption text-muted wrap-anywhere">
         {message.fromEmail} → {message.to}
       </p>
       <h3>{message.subject}</h3>
@@ -97,15 +100,15 @@ function OriginalMail({ message, onTry }: { message: Mail; onTry?: () => void })
         </a>
       ))}
       {!data?.account.demo && (
-        <a
-          className="text-link"
+        <ButtonLink
+          variant="link"
           href={gmailThreadUrl(message.threadId, data?.account.email)}
           target="_blank"
           rel="noreferrer"
         >
           Open in Gmail
           <ArrowUpRight size={14} />
-        </a>
+        </ButtonLink>
       )}
     </article>
   );
@@ -125,21 +128,17 @@ export function OriginalButton({
   return (
     <>
       {!data?.account.demo && thread ? (
-        <a
-          className={primary ? 'button primary' : 'text-link'}
+        <ButtonLink
+          variant={primary ? 'primary' : 'link'}
           href={gmailThreadUrl(thread, data?.account.email)}
           target="_blank"
           rel="noreferrer"
         >
           {label}
           <ArrowUpRight size={15} />
-        </a>
+        </ButtonLink>
       ) : (
-        <Button
-          variant={primary ? 'primary' : 'ghost'}
-          className={!primary ? 'text-link' : ''}
-          onClick={() => setOpen(true)}
-        >
+        <Button variant={primary ? 'primary' : 'link'} onClick={() => setOpen(true)}>
           {label.replace(' in Gmail', '')}
           <ArrowUpRight size={15} />
         </Button>
@@ -234,7 +233,7 @@ export function MergeDialog({ item, onClose }: { item: Case; onClose: () => void
   };
   return (
     <Modal title="Merge cases" onClose={onClose}>
-      <p className="muted">Merge into “{item.title}”. You can undo this later.</p>
+      <p className="text-muted">Merge into “{item.title}”. You can undo this later.</p>
       <input
         aria-label="Search cases to merge"
         placeholder="Search cases…"
@@ -272,117 +271,235 @@ export function MergeDialog({ item, onClose }: { item: Case; onClose: () => void
     </Modal>
   );
 }
-export function CaseMenu({ item }: { item: Case }) {
-  const { patch, mutate, data, notify } = useStore();
-  const [mergeOpen, setMergeOpen] = useState(false);
-  const [originalOpen, setOriginalOpen] = useState(false);
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const originalThread =
-    item.category === 'updates' ? data?.associations.find((a) => a.caseId === item.id)?.threadId : undefined;
-  return (
+const moveDestinations = ['conversations', 'tasks', 'tracking', 'updates', 'unimportant'] as const;
+
+function MoveCaseMenu({
+  category,
+  inline,
+  onMove,
+}: {
+  category: Category;
+  inline: boolean;
+  onMove: (destination: Category) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const destinationsId = useId();
+  const triggerLabel = (
     <>
-      <Popover
-        trigger={(toggle, open) => (
-          <IconButton label="Case actions" aria-expanded={open} onClick={toggle}>
-            <MoreHorizontal size={23} />
-          </IconButton>
-        )}
-      >
-        <div className="menu">
-          {originalThread && (
-            <>
-              {data?.account.demo ? (
-                <button
-                  type="button"
-                  data-close
-                  onClick={(event) => {
-                    event.currentTarget.closest('.popover-wrap')?.querySelector('button')?.focus();
-                    setOriginalOpen(true);
-                  }}
-                >
-                  <MailIcon size={15} />
-                  View original email
-                </button>
-              ) : (
-                <a
-                  href={gmailThreadUrl(originalThread, data?.account.email)}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="View original email in Gmail"
-                  data-close
-                >
-                  <img src="/icons/gmail.svg" width="16" height="12" alt="" />
-                  <span>View original email</span>
-                </a>
-              )}
-              <div className="menu-divider" />
-            </>
-          )}
-          <span className="menu-label">Move to</span>
-          {categories.map((category) => (
-            <button
-              type="button"
-              data-close
-              key={category}
-              onClick={() =>
-                void patch(item, { category }, `Moved to ${categoryLabels[category]}`).catch(ignoreError)
-              }
-            >
-              {categoryLabels[category]}
-              {item.category === category && <Check size={15} />}
-            </button>
-          ))}
-          <div className="menu-divider" />
-          <button type="button" data-close onClick={() => setMergeOpen(true)}>
-            <Link2 size={15} />
-            Merge with another case
-          </button>
-          {!data?.account.demo && (
-            <button
-              type="button"
-              data-close
-              onClick={() =>
-                void mutate(`/cases/${item.id}/reclassify`, {})
-                  .then(() => notify('Case reclassified'))
-                  .catch(ignoreError)
-              }
-            >
-              <RotateCcw size={15} />
-              Reclassify with AI
-            </button>
-          )}
-          <button
-            type="button"
-            data-close
-            onClick={(event) => {
-              event.currentTarget.closest('.popover-wrap')?.querySelector('button')?.focus();
-              setPreviewOpen(true);
+      <FolderInput size={16} aria-hidden="true" />
+      Move to
+      <ChevronRight className="case-menu-chevron" size={14} aria-hidden="true" />
+    </>
+  );
+  const destinations = (
+    <DropdownMenu.RadioGroup
+      aria-label="Move to"
+      className={inline ? 'case-menu-inline-destinations' : undefined}
+      id={destinationsId}
+      value={category}
+    >
+      {moveDestinations.map((destination) => (
+        <Fragment key={destination}>
+          {destination === 'unimportant' && <DropdownMenu.Separator className="case-menu-divider" />}
+          <DropdownMenu.RadioItem
+            className="case-menu-item"
+            value={destination}
+            textValue={categoryLabels[destination]}
+            onSelect={() => {
+              if (destination !== category) onMove(destination);
             }}
           >
-            <FlaskConical size={15} />
-            Try classification
-          </button>
-          {isClosed(item) && (
-            <button
-              type="button"
-              data-close
-              onClick={() =>
-                void patch(
-                  item,
-                  { status: item.category === 'updates' ? 'unseen' : 'open' },
-                  'Case reopened',
-                ).catch(ignoreError)
+            {destination === 'unimportant' ? (
+              <span className="interface-icon icon-archive" aria-hidden="true" />
+            ) : (
+              <span
+                className="interface-icon"
+                style={{ maskImage: `url(/icons/pantheon/${destination}.svg)` }}
+                aria-hidden="true"
+              />
+            )}
+            <span className="case-menu-destination-label">
+              {categoryLabels[destination]}
+              {destination === 'unimportant' && <small>Remove from inbox</small>}
+            </span>
+            <DropdownMenu.ItemIndicator asChild>
+              <Check className="case-menu-check" size={15} aria-hidden="true" />
+            </DropdownMenu.ItemIndicator>
+          </DropdownMenu.RadioItem>
+        </Fragment>
+      ))}
+    </DropdownMenu.RadioGroup>
+  );
+
+  if (inline) {
+    return (
+      <>
+        <DropdownMenu.Item
+          className="case-menu-item"
+          aria-expanded={expanded}
+          aria-controls={expanded ? destinationsId : undefined}
+          onSelect={(event) => {
+            event.preventDefault();
+            setExpanded(!expanded);
+          }}
+        >
+          {triggerLabel}
+        </DropdownMenu.Item>
+        {expanded && destinations}
+      </>
+    );
+  }
+  return (
+    <DropdownMenu.Sub>
+      <DropdownMenu.SubTrigger className="case-menu-item">{triggerLabel}</DropdownMenu.SubTrigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.SubContent
+          className="case-menu-panel case-menu-destinations"
+          sideOffset={11}
+          collisionPadding={8}
+          onFocusOutside={(event) => {
+            // Radix can focus the parent surface while the pointer crosses the gap.
+            if (event.target instanceof HTMLElement && event.target.matches('.case-menu-actions')) {
+              event.preventDefault();
+            }
+          }}
+        >
+          {destinations}
+        </DropdownMenu.SubContent>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Sub>
+  );
+}
+
+type CaseDialog = 'merge' | 'original' | 'preview';
+
+export function CaseMenu({ item }: { item: Case }) {
+  const { patch, mutate, data, notify } = useStore();
+  const [inline, setInline] = useState(false);
+  const [dialog, setDialog] = useState<CaseDialog>();
+  const pendingDialog = useRef<CaseDialog>(undefined);
+  const actionsButton = useRef<HTMLButtonElement>(null);
+  const originalThread =
+    item.category === 'updates' ? data?.associations.find((a) => a.caseId === item.id)?.threadId : undefined;
+  const closeDialog = () => setDialog(undefined);
+
+  return (
+    <>
+      <DropdownMenu.Root
+        modal={false}
+        onOpenChange={(open) => {
+          if (open) setInline(window.matchMedia('(max-width: 680px), (pointer: coarse)').matches);
+        }}
+      >
+        <DropdownMenu.Trigger asChild>
+          <IconButton ref={actionsButton} label="Case actions">
+            <MoreHorizontal size={23} aria-hidden="true" />
+          </IconButton>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Portal>
+          <DropdownMenu.Content
+            className="case-menu-panel case-menu-actions"
+            data-inline={inline}
+            align="end"
+            sideOffset={6}
+            collisionPadding={8}
+            onCloseAutoFocus={(event) => {
+              if (!pendingDialog.current) return;
+              event.preventDefault();
+              actionsButton.current?.focus({ preventScroll: true });
+              setDialog(pendingDialog.current);
+              pendingDialog.current = undefined;
+            }}
+          >
+            {originalThread && (
+              <>
+                {data?.account.demo ? (
+                  <DropdownMenu.Item
+                    className="case-menu-item"
+                    onSelect={() => {
+                      pendingDialog.current = 'original';
+                    }}
+                  >
+                    <MailIcon size={16} aria-hidden="true" />
+                    View original email
+                  </DropdownMenu.Item>
+                ) : (
+                  <DropdownMenu.Item className="case-menu-item" asChild>
+                    <a
+                      href={gmailThreadUrl(originalThread, data?.account.email)}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label="View original email in Gmail"
+                    >
+                      <img src="/icons/gmail.svg" width="16" height="12" alt="" />
+                      View original email
+                      <ArrowUpRight className="case-menu-chevron" size={14} aria-hidden="true" />
+                    </a>
+                  </DropdownMenu.Item>
+                )}
+                <DropdownMenu.Separator className="case-menu-divider" />
+              </>
+            )}
+            <MoveCaseMenu
+              category={item.category}
+              inline={inline}
+              onMove={(category) =>
+                void patch(item, { category }, `Moved to ${categoryLabels[category]}`).catch(ignoreError)
               }
+            />
+            <DropdownMenu.Separator className="case-menu-divider" />
+            <DropdownMenu.Item
+              className="case-menu-item"
+              onSelect={() => {
+                pendingDialog.current = 'merge';
+              }}
             >
-              <RotateCcw size={15} />
-              Reopen case
-            </button>
-          )}
-        </div>
-      </Popover>
-      {mergeOpen && <MergeDialog item={item} onClose={() => setMergeOpen(false)} />}
-      {originalOpen && <OriginalEmails item={item} onClose={() => setOriginalOpen(false)} />}
-      {previewOpen && <ClassificationPreviewDialog caseId={item.id} onClose={() => setPreviewOpen(false)} />}
+              <Link2 size={16} aria-hidden="true" />
+              Merge with another case
+            </DropdownMenu.Item>
+            {!data?.account.demo && (
+              <DropdownMenu.Item
+                className="case-menu-item"
+                onSelect={() =>
+                  void mutate(`/cases/${item.id}/reclassify`, {})
+                    .then(() => notify('Case reclassified'))
+                    .catch(ignoreError)
+                }
+              >
+                <RotateCcw size={16} aria-hidden="true" />
+                Reclassify with AI
+              </DropdownMenu.Item>
+            )}
+            <DropdownMenu.Item
+              className="case-menu-item"
+              onSelect={() => {
+                pendingDialog.current = 'preview';
+              }}
+            >
+              <FlaskConical size={16} aria-hidden="true" />
+              Try classification
+            </DropdownMenu.Item>
+            {isClosed(item) && (
+              <DropdownMenu.Item
+                className="case-menu-item"
+                onSelect={() =>
+                  void patch(
+                    item,
+                    { status: item.category === 'updates' ? 'unseen' : 'open' },
+                    item.category === 'tasks' || item.category === 'tracking' ? undefined : 'Case reopened',
+                  ).catch(ignoreError)
+                }
+              >
+                <RotateCcw size={16} aria-hidden="true" />
+                Reopen case
+              </DropdownMenu.Item>
+            )}
+          </DropdownMenu.Content>
+        </DropdownMenu.Portal>
+      </DropdownMenu.Root>
+      {dialog === 'merge' && <MergeDialog item={item} onClose={closeDialog} />}
+      {dialog === 'original' && <OriginalEmails item={item} onClose={closeDialog} />}
+      {dialog === 'preview' && <ClassificationPreviewDialog caseId={item.id} onClose={closeDialog} />}
     </>
   );
 }
