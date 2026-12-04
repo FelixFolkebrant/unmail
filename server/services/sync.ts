@@ -1,4 +1,10 @@
-import type { Case, ClassificationPreview } from '../../shared/types.ts';
+import { z } from 'zod';
+import type {
+  Case,
+  ClassificationPreview,
+  MailImportListing,
+  MailImportProgress,
+} from '../../shared/types.ts';
 import { requireCredentials } from '../config.ts';
 import {
   type Gmail,
@@ -14,6 +20,16 @@ import type { Store } from '../store.ts';
 import { ingest, resolveCaseArrival } from './cases.ts';
 
 type Step = { summary: string; notFound?: string; reference?: string };
+const gmailPageSize = 100;
+const importPageSize = 25;
+const importCursor = z.tuple([
+  z.string().nullable(),
+  z
+    .number()
+    .int()
+    .min(0)
+    .max(gmailPageSize - 1),
+]);
 class MailboxStepError extends Error {
   constructor(
     readonly step: Step,
@@ -41,6 +57,7 @@ async function atStep<T>(step: Step, work: () => T | Promise<T>) {
 
 export class SyncService {
   private locks = new Set<string>();
+  private imports = new Map<string, MailImportProgress>();
   constructor(
     private store: Store,
     private gmail: Gmail,
@@ -67,12 +84,21 @@ export class SyncService {
   }
   applyCategory(item: Case, category: Case['category'], uncertain: boolean) {
     return atStep({ summary: 'Unmail couldn’t update labels in Gmail.', reference: `Case ${item.id}` }, () =>
-      this.gmail.applyCategory(item.accountId, this.store.caseMessages(item), category, uncertain),
+      this.gmail.applyCategory(
+        item.accountId,
+        this.store.caseMessages(item).filter((mail) => !mail.contextOnly),
+        category,
+        uncertain,
+      ),
     );
+  }
+  private isImported(accountId: string, id: string) {
+    const mail = this.store.message(accountId, id);
+    return mail !== undefined && !mail.contextOnly;
   }
   async process(accountId: string, id: string) {
     requireCredentials('google', 'openrouter');
-    if (this.store.message(accountId, id)) return false;
+    if (this.isImported(accountId, id)) return false;
     const account = this.store.account(accountId);
     if (!account) throw new Error('Account disconnected.');
     const raw = await atStep(
@@ -99,18 +125,18 @@ export class SyncService {
         ),
     );
     const context = thread.messages
-      .filter((m) => !m.labelIds?.includes('DRAFT'))
+      .filter((m) => m.id !== id && !m.labelIds?.includes('DRAFT'))
       .map((m) => parseGmailMessage(m, accountId, account.email))
       .filter((m) => m.receivedAt <= mail.receivedAt)
       .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
     const extraction = await atStep(
       { summary: 'Unmail couldn’t categorize an incoming message.', reference: `Gmail message ${id}` },
-      () => classify(context.length ? context : [mail], previous),
+      () => classify([...context, mail], previous),
     );
     ingest(this.store, mail, extraction);
     // Cache older thread context for the reader without classifying it again.
     for (const older of context)
-      if (older.id !== id && !this.store.message(accountId, older.id)) this.store.saveMessage(older);
+      if (!this.store.message(accountId, older.id)) this.store.saveMessage({ ...older, contextOnly: true });
     await this.flushLabels(accountId);
     return true;
   }
@@ -159,7 +185,112 @@ export class SyncService {
       this.store.saveMessageAttachments(accountId, mail.id, attachments);
     }
   }
+  private async recentMessages(accountId: string, count: number, pageToken?: string) {
+    const query = new URLSearchParams({
+      maxResults: String(count),
+      q: '-in:spam -in:trash -in:drafts',
+      ...(pageToken ? { pageToken } : {}),
+    });
+    const result = await atStep({ summary: 'Unmail couldn’t list recent messages in Gmail.' }, () =>
+      this.gmail.call<{ messages?: { id: string }[]; nextPageToken?: string }>(
+        accountId,
+        `messages?${query}`,
+      ),
+    );
+    return {
+      ids: (result.messages || []).map(({ id }) => id),
+      nextPageToken: result.nextPageToken || undefined,
+    };
+  }
+  private async unclassifiedMessagePage(accountId: string, cursor?: string) {
+    let [pageToken, offset] = cursor ? importCursor.parse(JSON.parse(cursor)) : [null, 0];
+    const ids: string[] = [];
+    do {
+      const page = await this.recentMessages(accountId, gmailPageSize, pageToken ?? undefined);
+      for (let index = offset; index < page.ids.length; index++) {
+        const id = page.ids[index];
+        if (this.isImported(accountId, id)) continue;
+        if (ids.length === importPageSize) return { ids, nextPageToken: JSON.stringify([pageToken, index]) };
+        ids.push(id);
+      }
+      pageToken = page.nextPageToken ?? null;
+      offset = 0;
+    } while (pageToken);
+    return { ids };
+  }
+  async importCandidates(accountId: string, pageToken?: string): Promise<MailImportListing> {
+    if (this.store.account(accountId)?.demo) throw new Error('Select a connected Gmail account.');
+    return this.trackFailure(
+      accountId,
+      'Browse mail to import',
+      'Unmail couldn’t load recent mail.',
+      async () => {
+        const { ids, nextPageToken } = await this.unclassifiedMessagePage(accountId, pageToken);
+        const messages = await Promise.all(
+          ids.map((id) =>
+            atStep(
+              {
+                summary: 'Unmail couldn’t load a message’s details from Gmail.',
+                reference: `Gmail message ${id}`,
+              },
+              () => this.gmail.messageMetadata(accountId, id),
+            ),
+          ),
+        );
+        return { messages, nextPageToken };
+      },
+    );
+  }
+  importProgress(accountId: string) {
+    return this.imports.get(accountId) ?? null;
+  }
+  clearImportProgress(accountId: string) {
+    this.imports.delete(accountId);
+  }
+  startImport(accountId: string, ids: string[]): MailImportProgress {
+    const account = this.store.account(accountId);
+    if (!account || account.demo) throw new Error('Select a connected Gmail account.');
+    if (this.isBusy(accountId)) throw new Error('A sync is already running for this account.');
+
+    const uniqueIds = [...new Set(ids)];
+    let progress = { total: uniqueIds.length, processed: 0, imported: 0 };
+    const running = { ...progress, status: 'running' } as const;
+    this.imports.set(accountId, running);
+    void this.runImport(
+      accountId,
+      async () => uniqueIds,
+      (imported) => {
+        progress = { ...progress, processed: progress.processed + 1, imported };
+        this.imports.set(accountId, { ...progress, status: 'running' });
+      },
+    ).then(
+      () => this.imports.set(accountId, { ...progress, status: 'completed' }),
+      (error: unknown) =>
+        this.imports.set(accountId, {
+          ...progress,
+          status: 'failed',
+          error: error instanceof Error ? error.message : 'Import failed.',
+        }),
+    );
+    return running;
+  }
   async backfill(accountId: string, count: number) {
+    return this.runImport(accountId, async () => {
+      const ids: string[] = [];
+      let pageToken: string | undefined;
+      do {
+        const page = await this.recentMessages(accountId, 100, pageToken);
+        ids.push(...page.ids.filter((id) => !this.isImported(accountId, id)).slice(0, count - ids.length));
+        pageToken = page.nextPageToken;
+      } while (pageToken && ids.length < count);
+      return ids;
+    });
+  }
+  private async runImport(
+    accountId: string,
+    getIds: () => Promise<string[]>,
+    onProcessed?: (imported: number) => void,
+  ) {
     return this.withLock(accountId, async () => {
       const account = this.store.account(accountId);
       if (!account || account.demo) throw new Error('Select a connected Gmail account.');
@@ -171,29 +302,12 @@ export class SyncService {
         const profile = await atStep({ summary: 'Unmail couldn’t load your Gmail profile.' }, () =>
           this.gmail.call<{ historyId: string }>(accountId, 'profile'),
         );
-        const ids: string[] = [];
-        let pageToken = '';
-        do {
-          const query = new URLSearchParams({
-            maxResults: '100',
-            q: '-in:spam -in:trash -in:drafts',
-            ...(pageToken ? { pageToken } : {}),
-          });
-          const result = await atStep({ summary: 'Unmail couldn’t list recent messages in Gmail.' }, () =>
-            this.gmail.call<{ messages?: { id: string }[]; nextPageToken?: string }>(
-              accountId,
-              `messages?${query}`,
-            ),
-          );
-          for (const m of result.messages || [])
-            if (!this.store.message(accountId, m.id)) {
-              ids.push(m.id);
-              if (ids.length >= count) break;
-            }
-          pageToken = result.nextPageToken || '';
-        } while (pageToken && ids.length < count);
+        const ids = await getIds();
         let imported = 0;
-        for (const id of ids.reverse()) if (await this.process(accountId, id)) imported++;
+        for (const id of ids.toReversed()) {
+          if (await this.process(accountId, id)) imported++;
+          onProcessed?.(imported);
+        }
         await this.refreshAttachments(accountId);
         this.store.saveAccount(
           {

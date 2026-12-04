@@ -112,6 +112,7 @@ function HtmlMail({
 
 type MailBodyProps = {
   message: Mail;
+  originalHtml?: string | null;
   className?: string;
   plain?: (body: string) => ReactNode;
   preview?: MailPreview;
@@ -126,7 +127,15 @@ function TextMail({ body, className = '', plain, preview }: TextMailProps) {
   return plain ? plain(text) : <p className={`mail-body ${className}`}>{text}</p>;
 }
 
-function OriginalBody({ message, className = '', plain, defer, preview, onOpenOverlay }: MailBodyProps) {
+function OriginalBody({
+  message,
+  originalHtml,
+  className = '',
+  plain,
+  defer,
+  preview,
+  onOpenOverlay,
+}: MailBodyProps) {
   const [source, setSource] = useState<{
     html: string | null;
     quotedHtml: string | null;
@@ -136,6 +145,7 @@ function OriginalBody({ message, className = '', plain, defer, preview, onOpenOv
   const { accountId, id } = message;
   const quotedId = preview?.quotedHtmlId;
   useEffect(() => {
+    if (originalHtml !== undefined) return;
     let active = true;
     const fetchHtml = (messageId: string) => {
       const path = `/accounts/${encodeURIComponent(accountId)}/messages/${encodeURIComponent(messageId)}/html`;
@@ -165,11 +175,12 @@ function OriginalBody({ message, className = '', plain, defer, preview, onOpenOv
       active = false;
       observer?.disconnect();
     };
-  }, [accountId, id, quotedId, defer]);
+  }, [accountId, id, quotedId, defer, originalHtml]);
+  const html = originalHtml === undefined ? source?.html : originalHtml;
   const quotedHtml = source?.quotedId === quotedId ? source?.quotedHtml : null;
   const document = useMemo(
-    () => (source?.html ? mailDocument(source.html, preview, quotedHtml) : null),
-    [source?.html, preview, quotedHtml],
+    () => (html ? mailDocument(html, preview, quotedHtml) : null),
+    [html, preview, quotedHtml],
   );
   if (document) {
     return (
@@ -181,7 +192,7 @@ function OriginalBody({ message, className = '', plain, defer, preview, onOpenOv
       />
     );
   }
-  if (source === undefined) {
+  if (source === undefined && originalHtml === undefined) {
     const loadingBody = (
       <TextMail body={message.snippet || message.subject} plain={plain} className={className} />
     );
@@ -190,7 +201,15 @@ function OriginalBody({ message, className = '', plain, defer, preview, onOpenOv
   return <TextMail body={message.body} className={className} plain={plain} preview={preview} />;
 }
 
-export function MailBody({ message, className = '', plain, defer, preview, onOpenOverlay }: MailBodyProps) {
+export function MailBody({
+  message,
+  originalHtml,
+  className = '',
+  plain,
+  defer,
+  preview,
+  onOpenOverlay,
+}: MailBodyProps) {
   if (message.bodyFormat === 'text' || (!message.bodyFormat && message.accountId === 'demo')) {
     return <TextMail body={message.body} className={className} plain={plain} preview={preview} />;
   }
@@ -198,6 +217,7 @@ export function MailBody({ message, className = '', plain, defer, preview, onOpe
     <OriginalBody
       key={`${message.accountId}/${message.id}`}
       message={message}
+      originalHtml={originalHtml}
       className={className}
       plain={plain}
       defer={defer}

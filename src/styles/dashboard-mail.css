@@ -177,25 +177,32 @@
 .settings-mailbox-header > div {
   min-width: 0;
 }
-.settings-panel form {
-  margin-top: 22px;
+.mail-import-progress {
+  appearance: none;
+  width: 100%;
+  height: 7px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--color-progress-rail);
+  color: var(--color-accent);
 }
-.settings-panel label {
-  display: block;
-  margin-bottom: 8px;
+.mail-import-progress[data-status="completed"] {
+  color: var(--color-progress-complete);
 }
-.backfill-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+.mail-import-progress[data-status="failed"] {
+  color: var(--color-danger);
 }
-.backfill-controls input {
-  width: 85px;
+.mail-import-progress::-webkit-progress-bar {
+  background: var(--color-progress-rail);
 }
-.backfill-controls .button {
-  flex: 1;
-  justify-content: center;
+.mail-import-progress::-webkit-progress-value {
+  border-radius: inherit;
+  background: currentColor;
+}
+.mail-import-progress::-moz-progress-bar {
+  border-radius: inherit;
+  background: currentColor;
 }
 .settings-panel .form-error {
   color: var(--color-danger);

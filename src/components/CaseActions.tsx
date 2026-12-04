@@ -11,7 +11,7 @@ import {
   MoreHorizontal,
   RotateCcw,
 } from 'lucide-react';
-import { Fragment, useEffect, useId, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { type Case, type Category, categoryLabels, isClosed, type Mail } from '../../shared/types';
 import { api } from '../lib/api';
 import { fullTime, shortDate } from '../lib/format';
@@ -58,10 +58,18 @@ export function OriginalEmails({ item, onClose }: { item: Case; onClose: () => v
 }
 export function FullMailDialog({
   message,
+  originalHtml,
+  attachmentPath,
+  photoUrl,
+  children,
   onClose,
   wide = false,
 }: {
-  message: Mail;
+  message?: Mail;
+  originalHtml?: string | null;
+  attachmentPath?: string;
+  photoUrl?: string;
+  children?: ReactNode;
   onClose: () => void;
   wide?: boolean;
 }) {
@@ -71,18 +79,39 @@ export function FullMailDialog({
       onClose={onClose}
       className={wide ? 'email-modal wide-email-modal' : 'email-modal'}
     >
-      <OriginalMail message={message} />
+      {message ? (
+        <OriginalMail
+          message={message}
+          originalHtml={originalHtml}
+          attachmentPath={attachmentPath}
+          photoUrl={photoUrl}
+        />
+      ) : (
+        children
+      )}
     </Modal>
   );
 }
 
-function OriginalMail({ message, onTry }: { message: Mail; onTry?: () => void }) {
+function OriginalMail({
+  message,
+  originalHtml,
+  attachmentPath = `/accounts/${encodeURIComponent(message.accountId)}/messages/${encodeURIComponent(message.id)}/attachments`,
+  photoUrl,
+  onTry,
+}: {
+  message: Mail;
+  originalHtml?: string | null;
+  attachmentPath?: string;
+  photoUrl?: string;
+  onTry?: () => void;
+}) {
   const { data } = useStore();
   return (
     <article className="original-mail">
       <div className="flex items-center justify-between gap-row">
         <div className="original-sender">
-          <SenderAvatar name={message.from} email={message.fromEmail} />
+          <SenderAvatar name={message.from} email={message.fromEmail} photoUrl={photoUrl} />
           <strong className="text-[14px] font-semibold">{message.from}</strong>
         </div>
         <span className="text-caption text-muted">{fullTime(message.receivedAt)}</span>
@@ -97,12 +126,12 @@ function OriginalMail({ message, onTry }: { message: Mail; onTry?: () => void })
           Try on this email
         </Button>
       )}
-      <MailBody message={message} />
+      <MailBody message={message} originalHtml={originalHtml} />
       {message.attachments.map((file) => (
         <a
           className="file-link"
           key={file.id}
-          href={`/api/accounts/${encodeURIComponent(message.accountId)}/messages/${message.id}/attachments/${file.id}`}
+          href={`/api${attachmentPath}/${encodeURIComponent(file.id)}`}
           download
         >
           {file.name}
