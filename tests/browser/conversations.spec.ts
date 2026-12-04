@@ -350,20 +350,22 @@ test('conversation rows align dates and text and share hover styling across view
   const single = page.getByRole('button', { name: /Sarah Mitchell.*Coffee catch-up/ });
   const group = page.getByRole('button', { name: /Confirm your second interview/ });
   const groupDate = group.locator('time');
+  const rowBounds = (row: Locator) =>
+    row.evaluate((element) => {
+      const heading = element.querySelector('.conversation-row-heading')!.getBoundingClientRect();
+      const date = element.querySelector('time')!.getBoundingClientRect();
+      return { headingX: heading.x, dateRight: date.right, dateOffset: date.y - heading.y };
+    });
 
   for (const view of ['overview', 'conversations']) {
     await page.goto(`/#${view}`);
     await expect(single.locator('.sender-avatar')).toHaveCount(1);
     await expect(group.locator('.sender-avatar')).toHaveCount(2);
-    const singleHeading = (await single.locator('.conversation-row-heading').boundingBox())!;
-    const groupHeading = (await group.locator('.conversation-row-heading').boundingBox())!;
-    expect(groupHeading.x).toBe(singleHeading.x);
-    const singleDateBox = (await single.locator('time').boundingBox())!;
-    const groupDateBox = (await groupDate.boundingBox())!;
-    expect(groupDateBox.x + groupDateBox.width).toBe(singleDateBox.x + singleDateBox.width);
-    const singleDateOffset = singleDateBox.y - singleHeading.y;
-    const groupDateOffset = groupDateBox.y - groupHeading.y;
-    expect(Math.abs(groupDateOffset - singleDateOffset)).toBeLessThan(0.5);
+    const singleBounds = await rowBounds(single);
+    const groupBounds = await rowBounds(group);
+    expect(groupBounds.headingX).toBe(singleBounds.headingX);
+    expect(groupBounds.dateRight).toBe(singleBounds.dateRight);
+    expect(Math.abs(groupBounds.dateOffset - singleBounds.dateOffset)).toBeLessThan(0.5);
     await expect(groupDate).toHaveText('17 Nov');
     await group.hover();
     await expect(group).toHaveCSS('background-color', 'rgb(240, 240, 243)');
