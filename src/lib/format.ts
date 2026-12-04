@@ -21,7 +21,8 @@ export function conversationDay(value: string) {
     year: day.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric',
   });
 }
-export const senderName = (message: Mail) => message.from.trim().replace(/^"|"$/g, '') || message.fromEmail;
+export const senderName = (message: Pick<Mail, 'from' | 'fromEmail'>) =>
+  message.from.trim().replace(/^"|"$/g, '') || message.fromEmail;
 export function relative(value: string) {
   if (dayKey(value) === dayKey(Date.now())) return time(value);
   if (dayKey(value) === dayKey(Date.now() - 86400000)) return 'Yesterday';
