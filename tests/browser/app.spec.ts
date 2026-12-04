@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { Bootstrap, MailboxError } from '../../shared/types';
+import type { Bootstrap, MailboxError, MailImportProgress } from '../../shared/types';
 
 test('reference screens render on desktop and mobile without horizontal overflow', async ({
   page,
@@ -839,7 +839,9 @@ test('cases merge reversibly and search finds closed cases', async ({ page, requ
   await expect(page.getByRole('button', { name: 'Reopen', exact: true })).toBeVisible();
 });
 
-test('mailbox settings run sync and import for the selected account', async ({ page }) => {
+test('mailbox settings retain selections across pages and restore import progress after navigation', async ({
+  page,
+}) => {
   await page.route('**/api/bootstrap?*', async (route) => {
     const response = await route.fetch();
     const data: Bootstrap = await response.json();
@@ -849,9 +851,68 @@ test('mailbox settings run sync and import for the selected account', async ({ p
     await route.fulfill({ response, json: data });
   });
   await page.route('**/api/accounts/demo/sync', (route) => route.fulfill({ json: { imported: 2 } }));
-  await page.route('**/api/accounts/demo/backfill', (route) => {
-    expect(route.request().postDataJSON()).toEqual({ count: 42 });
-    return route.fulfill({ json: { imported: 42 } });
+  const candidates = [
+    {
+      id: 'one',
+      from: 'Ada',
+      fromEmail: 'ada@example.com',
+      subject: 'Travel receipt',
+      receivedAt: '2026-11-30T10:51:00Z',
+      photoUrl: '/icons/github.png',
+    },
+    {
+      id: 'two',
+      from: 'Bea',
+      fromEmail: 'bea@example.com',
+      subject:
+        'Lunch plans and a very long list of dates, times, locations, and other arrangements for everyone to review before deciding',
+      receivedAt: '2026-11-29T10:51:00Z',
+    },
+    {
+      id: 'three',
+      from: 'Cam',
+      fromEmail: 'cam@example.com',
+      subject: 'Project update',
+      receivedAt: '2026-11-28T10:51:00Z',
+    },
+  ];
+  let olderPageRequests = 0;
+  await page.route('**/api/accounts/demo/import-candidates*', (route) => {
+    const older = new URL(route.request().url()).searchParams.get('pageToken');
+    if (progress?.status === 'completed') return route.fulfill({ json: { messages: [candidates[1]] } });
+    if (older && ++olderPageRequests === 1)
+      return route.fulfill({ status: 502, json: { error: 'Could not load older emails.' } });
+    return route.fulfill({
+      json: older
+        ? { messages: candidates.slice(2) }
+        : { messages: candidates.slice(0, 2), nextPageToken: 'older' },
+    });
+  });
+  await page.route('**/api/accounts/demo/import-candidates/one', (route) =>
+    route.fulfill({
+      json: {
+        message: {
+          ...candidates[0],
+          accountId: 'demo',
+          threadId: 'travel',
+          to: 'felix@example.com',
+          body: 'Original travel receipt',
+          snippet: 'Original travel receipt',
+          bodyFormat: 'html',
+          attachments: [],
+        },
+        html: '<p>Original travel receipt</p>',
+      },
+    }),
+  );
+  const running = { status: 'running', total: 2, processed: 0, imported: 0 } as const;
+  let progress: MailImportProgress | null = null;
+  await page.route('**/api/accounts/demo/import', (route) => {
+    if (route.request().method() === 'GET')
+      return route.fulfill({ body: JSON.stringify(progress), contentType: 'application/json' });
+    expect(route.request().postDataJSON()).toEqual({ messageIds: ['one', 'three'] });
+    progress = running;
+    return route.fulfill({ status: 202, json: progress });
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#settings/dev');
@@ -864,9 +925,87 @@ test('mailbox settings run sync and import for the selected account', async ({ p
   await expect(page.getByRole('tab', { name: 'Errors', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Sync now', exact: true }).click();
   await expect(page.getByText('Synced · 2 new messages', { exact: true })).toBeVisible();
-  await page.getByRole('spinbutton', { name: 'Backfill recent unclassified mail' }).fill('42');
-  await page.getByRole('button', { name: 'Import messages', exact: true }).click();
-  await expect(page.getByText('42 messages imported', { exact: true })).toBeVisible();
+  const choose = page.getByRole('button', { name: 'Choose emails' });
+  await choose.click();
+  const dialog = page.getByRole('dialog', { name: 'Choose emails to import' });
+  const importSelected = dialog.getByRole('button', { name: 'Import selected' });
+  await expect(importSelected).toBeDisabled();
+  await expect(dialog.getByRole('columnheader', { name: 'Received' })).toBeVisible();
+  await expect(dialog.getByText('30 Nov · 11:51')).toBeVisible();
+  await expect(dialog.getByText('ada@example.com')).toBeVisible();
+  await expect(dialog.locator('img')).toHaveAttribute('src', '/icons/github.png');
+  const longSubject = dialog.getByText(candidates[1].subject, { exact: true });
+  await expect(longSubject).toHaveCSS('-webkit-line-clamp', '2');
+  expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  const mobileReceipt = dialog.getByRole('row', { name: /Travel receipt/ });
+  await mobileReceipt.getByText('30 Nov · 11:51').click();
+  await expect(mobileReceipt.getByRole('checkbox')).toBeChecked();
+  await mobileReceipt.getByText('Ada', { exact: true }).click();
+  await expect(mobileReceipt.getByRole('checkbox')).not.toBeChecked();
+  const openMail = mobileReceipt.getByRole('button', { name: 'Open full mail' });
+  await openMail.click();
+  const fullMail = page.getByRole('dialog', { name: 'Full mail', exact: true });
+  await expect(fullMail.frameLocator('iframe').getByText('Original travel receipt')).toBeVisible();
+  await fullMail.getByRole('button', { name: 'Close dialog' }).click();
+  await expect(openMail).toBeFocused();
+  await expect(mobileReceipt.getByRole('checkbox')).not.toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(choose).toBeFocused();
+  await expect(page.locator('dialog.mail-import-dialog')).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await choose.click();
+  const previous = dialog.getByRole('button', { name: 'Previous page' });
+  const next = dialog.getByRole('button', { name: 'Next page' });
+  const selectPage = dialog.getByRole('button', { name: 'Select all on page' });
+  const deselectPage = dialog.getByRole('button', { name: 'Deselect page' });
+  const receipt = dialog.getByRole('checkbox', { name: 'Select Travel receipt from Ada' });
+  const lunch = dialog.getByRole('checkbox', { name: /^Select Lunch plans/ });
+  const project = dialog.getByRole('checkbox', { name: 'Select Project update from Cam' });
+  await expect(previous).toBeDisabled();
+  await selectPage.click();
+  await expect(receipt).toBeChecked();
+  await expect(lunch).toBeChecked();
+  await deselectPage.click();
+  await expect(importSelected).toBeDisabled();
+  await receipt.check();
+  await next.click();
+  await expect(dialog.getByRole('alert')).toHaveText('Could not load older emails.');
+  await expect(receipt).toBeChecked();
+  await dialog.getByRole('button', { name: 'Retry' }).click();
+  await expect(dialog.getByText('Page 2', { exact: true })).toBeVisible();
+  await expect(receipt).toHaveCount(0);
+  await expect(next).toBeDisabled();
+  await selectPage.click();
+  await expect(project).toBeChecked();
+  await previous.click();
+  await expect(receipt).toBeChecked();
+  await expect(lunch).not.toBeChecked();
+  await next.click();
+  await expect(project).toBeChecked();
+  expect(olderPageRequests).toBe(2);
+  await deselectPage.click();
+  await expect(dialog.getByText('1 selected', { exact: true })).toBeVisible();
+  await selectPage.click();
+  await expect(dialog.getByText('2 selected')).toBeVisible();
+  await importSelected.click();
+  const bar = page.getByRole('progressbar', { name: 'Mail import progress' });
+  await expect(bar).toHaveAttribute('value', '0');
+  await expect(choose).toBeDisabled();
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await expect(bar).toHaveCount(0);
+  progress = { ...running, processed: 1, imported: 1 };
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(bar).toHaveAttribute('value', '1');
+  await expect(bar).toHaveAttribute('max', '2');
+  await expect(page.getByText('1 of 2 processed')).toBeVisible();
+  progress = { status: 'completed', total: 2, processed: 2, imported: 2 };
+  await expect(page.getByText('2 emails imported', { exact: true })).toBeVisible();
+  await expect(choose).toBeEnabled();
+  await choose.click();
+  await expect(dialog.getByText('Page 1', { exact: true })).toBeVisible();
+  await expect(lunch).toBeVisible();
+  await expect(receipt).toHaveCount(0);
+  await expect(next).toBeDisabled();
 });
 
 test('the mailbox failure pop-up links to detailed errors and a manual retry can reopen it', async ({

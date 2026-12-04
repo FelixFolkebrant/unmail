@@ -5,11 +5,12 @@ import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import { createApp } from '../server/app.ts';
 import { config } from '../server/config.ts';
-import { Gmail, type GmailMessage } from '../server/providers/gmail.ts';
+import { Gmail, type GmailMessage, parseGmailMessage } from '../server/providers/gmail.ts';
 import { classify, writeDraft } from '../server/providers/openrouter.ts';
 import { seedDemo } from '../server/seed.ts';
 import { SyncService } from '../server/services/sync.ts';
 import { Store } from '../server/store.ts';
+import type { Mail, MailImportListing, MailImportPreview, MailImportProgress } from '../shared/types.ts';
 
 function fixture(t: TestContext) {
   const directory = mkdtempSync(join(tmpdir(), 'unmail-reliability-'));
@@ -159,6 +160,188 @@ const post = (body = {}) => ({
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(body),
+});
+
+test('import pages fill with unclassified mail and previewing an email leaves it unclassified', async (t) => {
+  const { store, gmail, sync, account } = fixture(t);
+  const base = await api(t, store, gmail, sync);
+  const url = `${base}/accounts/live/import-candidates`;
+  const html = '<p>Original newsletter</p>';
+  const attachmentText = 'Attachment content';
+  const messages = Array.from(
+    { length: 28 },
+    (_, index): GmailMessage => ({
+      ...raw,
+      id: `candidate-${index}`,
+      payload: {
+        ...raw.payload,
+        mimeType: 'multipart/mixed',
+        parts: [
+          { mimeType: 'text/html', body: { data: Buffer.from(html).toString('base64url') } },
+          {
+            mimeType: 'text/plain',
+            filename: 'details.txt',
+            body: { data: Buffer.from(attachmentText).toString('base64url') },
+          },
+        ],
+      },
+    }),
+  );
+  const markClassified = (message: GmailMessage) =>
+    store.saveMessage(parseGmailMessage(message, account.id, account.email));
+  markClassified(messages[0]);
+  markClassified(messages[2]);
+  t.mock.method(gmail, 'call', async (_account: string, path: string) => {
+    if (path.startsWith('messages?')) {
+      const cursor = new URLSearchParams(path.slice('messages?'.length)).get('pageToken');
+      if (cursor === 'older') return { messages: messages.slice(18) };
+      if (cursor === 'mixed') return { messages: messages.slice(1, 18), nextPageToken: 'older' };
+      return { messages: messages.slice(0, 1), nextPageToken: 'mixed' };
+    }
+    const message = messages.find(({ id }) => path.startsWith(`messages/${id}?`));
+    if (message) return message;
+    throw new Error(`Unexpected Gmail request: ${path}`);
+  });
+  const first: MailImportListing = await (await fetch(url)).json();
+  const unclassified = messages.filter((_, index) => index !== 0 && index !== 2);
+  assert.deepEqual(
+    first.messages.map(({ id }) => id),
+    unclassified.slice(0, 25).map(({ id }) => id),
+  );
+  assert.ok(first.nextPageToken);
+  const second: MailImportListing = await (
+    await fetch(`${url}?${new URLSearchParams({ pageToken: first.nextPageToken })}`)
+  ).json();
+  assert.deepEqual(
+    second.messages.map(({ id }) => id),
+    [messages[27].id],
+  );
+  assert.equal(second.nextPageToken, undefined);
+  unclassified.slice(0, 25).forEach(markClassified);
+  const reopened: MailImportListing = await (await fetch(url)).json();
+  assert.deepEqual(reopened, second);
+
+  const previewUrl = `${url}/${messages[27].id}`;
+  const preview: MailImportPreview = await (await fetch(previewUrl)).json();
+  assert.equal(preview.message.id, messages[27].id);
+  assert.equal(preview.html, html);
+  const [file] = preview.message.attachments;
+  assert.equal(file.name, 'details.txt');
+  const download = await fetch(`${previewUrl}/attachments/${file.id}`);
+  assert.equal(await download.text(), attachmentText);
+  assert.equal(store.message(account.id, messages[27].id), undefined);
+  assert.deepEqual(await (await fetch(url)).json(), second);
+});
+
+test('selected import reports progress, skips unselected mail, and preserves completed work on failure', async (t) => {
+  const { store, gmail, sync } = fixture(t);
+  const base = await api(t, store, gmail, sync);
+  const url = `${base}/accounts/live/import`;
+  const getProgress = async (): Promise<MailImportProgress> => (await fetch(url)).json();
+  const context = { ...raw, id: 'context', internalDate: '1794000000000' };
+  const newer = { ...raw, id: 'newer', internalDate: '1796000000000' };
+  let release = () => {};
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let fail = true;
+  t.mock.method(gmail, 'call', async (_account: string, path: string) => {
+    if (path === 'profile') return { historyId: 'new-cursor' };
+    if (path.startsWith('messages?')) {
+      return path.includes('pageToken=older')
+        ? { messages: [context] }
+        : { messages: [newer, raw], nextPageToken: 'older' };
+    }
+    if (path.startsWith('threads/')) return { messages: [context, raw, newer] };
+    const message = [context, raw, newer].find(({ id }) => path.startsWith(`messages/${id}?`));
+    if (message === newer && path.endsWith('format=full') && fail) {
+      await hold;
+      throw new Error('Gmail is temporarily unavailable.');
+    }
+    if (message) return message;
+    throw new Error(`Unexpected Gmail request: ${path}`);
+  });
+  const labelCalls: string[][] = [];
+  t.mock.method(gmail, 'applyCategory', async (_account: string, messages: Mail[]) => {
+    labelCalls.push(messages.map(({ id }) => id));
+  });
+  const request = globalThis.fetch;
+  let classifications = 0;
+  t.mock.method(globalThis, 'fetch', async (input: string, init?: RequestInit) => {
+    if (input.startsWith(base)) return request(input, init);
+    classifications++;
+    return Response.json({
+      answers: {
+        category: { choice: 'unimportant', confidence: 0.99, probabilities: { unimportant: 0.99 } },
+        reply: { noul: 0 },
+        action: { noul: 0 },
+        information: { noul: 0 },
+      },
+    });
+  });
+  const waitForProgress = async (matches: (progress: MailImportProgress) => boolean) => {
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const progress = await getProgress();
+      if (matches(progress)) return progress;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.fail('Import did not reach the expected progress.');
+  };
+
+  const listing = await (await fetch(`${url}-candidates`)).json();
+  assert.equal(listing.nextPageToken, undefined);
+  assert.deepEqual(listing.messages[1], {
+    id: raw.id,
+    from: 'News',
+    fromEmail: 'news@example.com',
+    subject: 'Newsletter',
+    receivedAt: new Date(Number(raw.internalDate)).toISOString(),
+  });
+  assert.equal(classifications, 0);
+
+  const response = await fetch(url, post({ messageIds: [newer.id, raw.id, raw.id] }));
+  assert.equal(response.status, 202);
+  assert.deepEqual(await response.json(), { status: 'running', total: 2, processed: 0, imported: 0 });
+  try {
+    assert.deepEqual(await waitForProgress(({ processed }) => processed === 1), {
+      status: 'running',
+      total: 2,
+      processed: 1,
+      imported: 1,
+    });
+    assert.equal(await (await fetch(`${base}/accounts/demo/import`)).json(), null);
+    assert.equal((await fetch(url, post({ messageIds: [context.id] }))).status, 400);
+    assert.equal((await fetch(`${base}/accounts/live/reset`, post())).status, 400);
+    assert.equal(store.message('live', context.id)?.contextOnly, true);
+    const older: MailImportListing = await (await fetch(`${url}-candidates`)).json();
+    assert.deepEqual(
+      older.messages.map(({ id }: { id: string }) => id),
+      [newer.id, context.id],
+    );
+  } finally {
+    release();
+  }
+  assert.deepEqual(await waitForProgress(({ status }) => status === 'failed'), {
+    status: 'failed',
+    total: 2,
+    processed: 1,
+    imported: 1,
+    error: 'Gmail is temporarily unavailable.',
+  });
+  assert.equal(store.historyId('live'), 'old-cursor');
+  assert.equal(store.mailboxErrors('live')[0]?.operation, 'Import mail');
+
+  fail = false;
+  assert.equal((await fetch(url, post({ messageIds: [newer.id, raw.id] }))).status, 202);
+  assert.deepEqual(await waitForProgress(({ status }) => status === 'completed'), {
+    status: 'completed',
+    total: 2,
+    processed: 2,
+    imported: 1,
+  });
+  assert.equal(classifications, 2);
+  assert.deepEqual(labelCalls, [[raw.id], [raw.id, newer.id]]);
+  assert.equal(store.historyId('live'), 'new-cursor');
 });
 
 test('classification preview uses the selected email and preserves the case, mailbox, and Gmail queue', async (t) => {

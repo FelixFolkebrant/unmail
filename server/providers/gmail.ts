@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { compile } from 'html-to-text';
-import { categories, type Mail } from '../../shared/types.ts';
+import { categories, type Mail, type MailImportCandidate } from '../../shared/types.ts';
 import { config, requireCredentials } from '../config.ts';
 import type { Store, Tokens } from '../store.ts';
 import { ProviderError, requestJson } from './http.ts';
@@ -138,8 +138,13 @@ export class Gmail {
   message(accountId: string, id: string) {
     return this.call<GmailMessage>(accountId, `messages/${encodeURIComponent(id)}?format=full`);
   }
-  async messageHtml(accountId: string, id: string) {
-    const raw = await this.message(accountId, id);
+  async messageMetadata(accountId: string, id: string): Promise<MailImportCandidate> {
+    const query = 'format=metadata&metadataHeaders=From&metadataHeaders=Subject';
+    const raw = await this.call<GmailMessage>(accountId, `messages/${encodeURIComponent(id)}?${query}`);
+    return parseMessageMetadata(raw);
+  }
+  async messageHtml(accountId: string, id: string, message?: GmailMessage) {
+    const raw = message ?? (await this.message(accountId, id));
     const [part] = messageBodyParts(raw.payload, 'text/html');
     if (!part) return '';
     if (part.body?.data) return decodeBody(part, part.body.data).trim();
@@ -151,7 +156,12 @@ export class Gmail {
     );
     return decodeBody(part, attachment.data).trim();
   }
-  async attachmentData(accountId: string, id: string, file: Mail['attachments'][number]) {
+  async attachmentData(
+    accountId: string,
+    id: string,
+    file: Mail['attachments'][number],
+    message?: GmailMessage,
+  ) {
     if (file.gmailAttachmentId) {
       const { data } = await this.call<{ data: string }>(
         accountId,
@@ -159,7 +169,7 @@ export class Gmail {
       );
       return Buffer.from(data, 'base64url');
     }
-    const raw = await this.message(accountId, id);
+    const raw = message ?? (await this.message(accountId, id));
     const data = messageAttachments(raw).find(({ file: candidate }) => candidate.id === file.id)?.part.body
       ?.data;
     return data === undefined ? undefined : Buffer.from(data, 'base64url');
@@ -342,11 +352,7 @@ export function parseGmailAttachments(raw: GmailMessage, html?: string): Mail['a
   const body = part?.body?.data ? decodeBody(part, part.body.data) : html;
   return messageAttachments(raw, body).map(({ file }) => file);
 }
-export function parseGmailMessage(
-  raw: GmailMessage,
-  accountId: string,
-  accountEmail: string,
-): Mail & { htmlBody?: string } {
+function parseMessageMetadata(raw: GmailMessage): MailImportCandidate {
   const fromHeader = header(raw.payload, 'from');
   const fromEmail = fromHeader.match(/<([^>]+)>/)?.[1] || fromHeader.trim();
   const from =
@@ -354,26 +360,37 @@ export function parseGmailMessage(
       .replace(/<[^>]+>/, '')
       .replace(/^"|"$/g, '')
       .trim() || fromEmail;
+  return {
+    id: raw.id,
+    subject: header(raw.payload, 'subject'),
+    from,
+    fromEmail,
+    receivedAt: new Date(Number(raw.internalDate)).toISOString(),
+  };
+}
+export function parseGmailMessage(
+  raw: GmailMessage,
+  accountId: string,
+  accountEmail: string,
+): Mail & { htmlBody?: string } {
+  const metadata = parseMessageMetadata(raw);
   const plain = messageBodyParts(raw.payload, 'text/plain')
     .map((part) => (part.body?.data ? decodeBody(part, part.body.data) : ''))
     .join('\n');
   const [htmlPart] = messageBodyParts(raw.payload, 'text/html');
   const htmlBody = htmlPart?.body?.data ? decodeBody(htmlPart, htmlPart.body.data).trim() : undefined;
   return {
-    id: raw.id,
+    ...metadata,
     accountId,
     threadId: raw.threadId,
-    subject: header(raw.payload, 'subject'),
-    from,
-    fromEmail,
     to: header(raw.payload, 'to'),
     body: plain.trim() ? plain : (htmlBody && toText(htmlBody)) || raw.snippet,
     bodyFormat: htmlBody || htmlPart?.body?.attachmentId ? 'html' : 'text',
     htmlBody,
     snippet: raw.snippet,
-    receivedAt: new Date(Number(raw.internalDate)).toISOString(),
     outgoing:
-      fromEmail.toLowerCase() === accountEmail.toLowerCase() || Boolean(raw.labelIds?.includes('SENT')),
+      metadata.fromEmail.toLowerCase() === accountEmail.toLowerCase() ||
+      Boolean(raw.labelIds?.includes('SENT')),
     inInbox: Boolean(raw.labelIds?.includes('INBOX')),
     labels: raw.labelIds || [],
     messageId: header(raw.payload, 'message-id'),

@@ -207,6 +207,23 @@
 .classification-preview > [role="alert"] {
   margin: 16px 0 0;
 }
+.mail-import-dialog {
+  width: min(800px, calc(100vw - 24px));
+}
+.mail-import-table :is(th, td) {
+  padding: 9px;
+  vertical-align: middle;
+}
+.mail-import-table th {
+  font-size: 11px;
+  font-weight: 600;
+}
+.mail-import-table td:first-child {
+  text-align: center;
+}
+.mail-import-dialog > p {
+  margin: 10px 0 0;
+}
 .classification-result {
   margin-top: 20px;
   border-top: 1px solid var(--color-line);
@@ -508,6 +525,12 @@
 @media (max-width: 680px) {
   .modal {
     padding: 20px;
+  }
+  .mail-import-dialog {
+    padding: 14px;
+  }
+  .mail-import-table :is(th, td) {
+    padding: 7px 4px;
   }
   .snooze-options {
     flex-direction: column;

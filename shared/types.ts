@@ -90,7 +90,24 @@ export interface Mail {
   messageId?: string;
   attachments: (Document & { gmailAttachmentId?: string })[];
   attachmentsChecked?: true;
+  contextOnly?: true;
 }
+export type MailImportCandidate = Pick<Mail, 'id' | 'from' | 'fromEmail' | 'subject' | 'receivedAt'> & {
+  photoUrl?: string;
+};
+export interface MailImportPreview {
+  message: Mail;
+  html: string | null;
+}
+export interface MailImportListing {
+  messages: MailImportCandidate[];
+  nextPageToken?: string;
+}
+export type MailImportProgress = {
+  total: number;
+  processed: number;
+  imported: number;
+} & ({ status: 'running' | 'completed' } | { status: 'failed'; error: string });
 export interface SavedContact {
   emails: string[];
   name?: string;

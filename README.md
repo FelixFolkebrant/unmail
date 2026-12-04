@@ -29,7 +29,7 @@ Open **http://localhost:5173**. A separate demo account can be browsed and edite
    ```
 
 5. Restart `pnpm dev` after changing `.env`, and open **http://localhost:5173**. Use `localhost` throughout sign-in so the callback receives the sign-in cookie. Google requires the redirect URI to match exactly, including the hostname, port, and path. Click the avatar at the bottom of the sidebar → **Add Gmail account** and complete Google's consent flow.
-6. Select the connected account. In **Settings → Mailbox**, choose how many recent unclassified messages to backfill (1–500) and click **Import messages**. Connection alone does not import historical mail. After connection, newly arriving mail syncs every 60 seconds while the backend runs. **Sync now** triggers it immediately.
+6. Select the connected account and open **Settings → Mailbox → Choose emails**. The first page starts with the most recent unclassified messages. Click a row to select it or use **Select all on page**. Your selections carry across pages, and **Open full mail** previews a message before import. Click **Import selected** to classify them. The mailbox shows import progress when you return to Settings. Connection alone does not import historical mail. After connection, newly arriving mail syncs every 60 seconds while the backend runs. **Sync now** triggers it immediately.
 
 Jev also runs through OpenRouter, so no separate TypeSafe key is needed. The model IDs are configurable in `.env` (`JEV_MODEL`, `CLASSIFICATION_MODEL`, `DRAFT_MODEL`). Defaults follow IDEA.md: Jev, GPT-6 Luna, and GPT-6 Terra. Your OpenRouter account must have access and credit for those models. Environment changes require a server restart.
 
@@ -93,9 +93,9 @@ Commits run Biome on staged files and TypeScript checks on staged project source
 
 Pushes validate branch names in `username/short-description` form, with hyphens between words. The hook installs locked dependencies in a temporary checkout of each revision being pushed, then runs the full lint, build, unit and integration tests, and browser tests.
 
-In **Settings → DEV**, **Reset local mailbox** clears the selected account's cached messages, classifications/cases (including notes, document associations, and local drafts), thread associations, merge history, queued label writes, and sync state. Automatic sync pauses until you run **Import messages** again, which reclassifies the mail from scratch. The tab and endpoint are available in development. As with document removal, uploaded file bytes remain on disk.
+In **Settings → DEV**, **Reset local mailbox** clears the selected account's cached messages, classifications/cases (including notes, document associations, and local drafts), thread associations, merge history, queued label writes, and sync state. Automatic sync pauses until you import mail again. The tab and endpoint are available in development. As with document removal, uploaded file bytes remain on disk.
 
-Sync and backfill validate all required credentials before importing mail or writing labels. A failed run returns an HTTP error and records the reason on the account without advancing its sync cursor or successful-sync time. Messages successfully imported before a later failure remain stored; failed messages are retried. Fix the credentials/provider problem and rerun the action. AI refinement and chat also fail visibly without `OPENROUTER_API_KEY`, including in the demo.
+Sync and import validate all required credentials before importing mail or writing labels. A failed run records the reason on the account without advancing its sync cursor or successful-sync time. Messages successfully imported before a later failure remain stored. Fix the credentials or provider problem and retry the remaining messages. AI refinement and chat also fail visibly without `OPENROUTER_API_KEY`, including in the demo.
 
 Browser tests use Playwright's Chromium and an isolated mailbox under `test-results/` with provider credentials disabled.
 
