@@ -455,6 +455,48 @@ test('seen updates stay at the bottom until the history view opens', async ({ pa
   await expect(unseen).toBeVisible();
 });
 
+test('update details remember both folds across emails and reloads', async ({ page }) => {
+  await page.goto('/#updates/github');
+  const list = page.locator('.updates-list');
+  const detail = page.locator('.update-detail');
+  const github = list.getByRole('button', { name: 'GitHub 4 pull requests merged' });
+  const courses = list.getByRole('button', { name: 'Design Academy 3 course updates' });
+  const overview = detail.getByRole('button', { name: 'Overview', exact: true });
+  const original = detail.getByRole('button', { name: 'Original email', exact: true });
+  const githubSummary = 'Navigation, search and accessibility fixes landed.';
+  const coursesSummary = 'Two new lessons and a recording are ready.';
+  const courseEmail = detail.getByText('Design systems: a new lesson is ready', { exact: false });
+
+  await expect(github).toBeVisible();
+  await expect(list.getByText(githubSummary)).toHaveCount(0);
+  await expect(detail.getByText('Website refresh')).toHaveCount(0);
+  await expect(detail.getByText(githubSummary)).toBeVisible();
+  await expect(overview).toHaveAttribute('aria-expanded', 'true');
+  await expect(original).toHaveAttribute('aria-expanded', 'true');
+
+  await overview.focus();
+  await overview.press('Enter');
+  await courses.click();
+  await expect(detail.getByRole('heading', { name: '3 course updates', level: 2 })).toBeVisible();
+  await expect(overview).toHaveAttribute('aria-expanded', 'false');
+  await expect(detail.getByText(coursesSummary)).toBeHidden();
+  await expect(courseEmail).toBeVisible();
+
+  await overview.click();
+  await original.click();
+  await expect(detail.getByText(coursesSummary)).toBeVisible();
+  await expect(courseEmail).toBeHidden();
+  await github.click();
+  await expect(detail.getByText(githubSummary)).toBeVisible();
+  await expect(original).toHaveAttribute('aria-expanded', 'false');
+  await page.reload();
+  await expect(overview).toHaveAttribute('aria-expanded', 'true');
+  await expect(original).toHaveAttribute('aria-expanded', 'false');
+  await courses.click();
+  await original.click();
+  await expect(courseEmail).toBeVisible();
+});
+
 test('sender photos appear across mail views with initials for missing or broken photos', async ({
   page,
   request,
@@ -462,6 +504,7 @@ test('sender photos appear across mail views with initials for missing or broken
   const data: Bootstrap = await (await request.get('/api/bootstrap')).json();
   const sarah = data.cases.find((item) => item.id === 'sarah')!;
   const github = data.cases.find((item) => item.id === 'github')!;
+  const courses = data.cases.find((item) => item.id === 'courses')!;
   const photo = 'https://lh3.googleusercontent.com/fixture-contact';
   const broken = 'https://lh3.googleusercontent.com/fixture-missing';
   await page.route('**/api/bootstrap?*', async (route) => {
@@ -471,7 +514,7 @@ test('sender photos appear across mail views with initials for missing or broken
     await route.fulfill({ response, json: bootstrap });
   });
   await page.route('**/sender-photos', (route) =>
-    route.fulfill({ json: { [sarah.email]: photo, [github.email]: broken } }),
+    route.fulfill({ json: { [sarah.email]: photo, [github.email]: broken, [courses.email]: photo } }),
   );
   await page.route(photo, (route) =>
     route.fulfill({
@@ -494,6 +537,10 @@ test('sender photos appear across mail views with initials for missing or broken
   await failedPhoto;
   await expect(page.locator('.update-row.selected .sender-avatar')).toHaveText('G');
   await expect(page.locator('.update-row.selected .sender-avatar img')).toHaveCount(0);
+  const courseRow = page
+    .locator('.updates-list')
+    .getByRole('button', { name: 'Design Academy 3 course updates' });
+  await expect(courseRow.locator('.sender-avatar img')).toHaveJSProperty('naturalWidth', 32);
   await expect(page.locator('.update-events article').first()).toContainText('From GitHub');
 });
 

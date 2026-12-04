@@ -1,5 +1,5 @@
-import { Check, CheckCheck, LoaderCircle } from 'lucide-react';
-import { useState } from 'react';
+import { CheckCheck, ChevronRight, LoaderCircle } from 'lucide-react';
+import { type ReactNode, useId, useState } from 'react';
 import type { Case, Mail } from '../../shared/types';
 import { CaseMenu, FullMailDialog } from '../components/CaseActions';
 import { MailBody } from '../components/MailBody';
@@ -15,52 +15,103 @@ import {
   ViewHeader,
 } from '../components/ui';
 import { api } from '../lib/api';
-import { relative, type Sort, sortCases, time } from '../lib/format';
+import { fullTime, type Sort, senderName, sortCases } from '../lib/format';
 import { useStore } from '../lib/store';
 import { isSeen, useCaseHistory } from './useCaseCompletion';
 import { useCaseReorderAnimation } from './useCaseReorderAnimation';
 
+function UpdateSender({ item }: { item: Case }) {
+  const name = senderName({ from: item.who, fromEmail: item.email });
+  return (
+    <span className="flex min-w-0 items-center gap-2 font-medium text-muted">
+      <SenderAvatar name={name} email={item.email} className="size-[22px]" />
+      <span className="truncate" title={name}>
+        {name}
+      </span>
+    </span>
+  );
+}
+
+function UpdateSection({ title, children }: { title: 'Overview' | 'Original email'; children: ReactNode }) {
+  const id = useId();
+  const preference = title === 'Overview' ? 'unmail-update-overview-folded' : 'unmail-update-original-folded';
+  const [folded, setFolded] = useState(() => localStorage.getItem(preference) === 'true');
+
+  return (
+    <section className="border-t border-line">
+      <h3 className="m-0">
+        <button
+          type="button"
+          className="flex w-full items-center gap-2 rounded-control py-3 text-left text-control font-semibold"
+          aria-expanded={!folded}
+          aria-controls={id}
+          onClick={() => {
+            setFolded(!folded);
+            localStorage.setItem(preference, String(!folded));
+          }}
+        >
+          <ChevronRight
+            size={15}
+            className={folded ? 'text-muted' : 'rotate-90 text-muted'}
+            aria-hidden="true"
+          />
+          {title}
+        </button>
+      </h3>
+      <div id={id} hidden={folded}>
+        {!folded && children}
+      </div>
+    </section>
+  );
+}
+
 function UpdateDetail({ item }: { item: Case }) {
   const { data } = useStore();
   const [overlayMessage, setOverlayMessage] = useState<Mail | null>(null);
+  const sender = senderName({ from: item.who, fromEmail: item.email });
   const threadIds = new Set(data?.associations.filter((a) => a.caseId === item.id).map((a) => a.threadId));
   const messages = data?.messages.filter((m) => threadIds.has(m.threadId)) || [];
   return (
     <aside className="panel detail-panel update-detail">
-      <div className="detail-eyebrow flex items-center justify-between gap-row">
-        <span>
-          {item.source}
-          {item.context && ` / ${item.context}`}
-        </span>
-        <CaseMenu item={item} />
+      <div className="flex items-center justify-between gap-row text-control">
+        <UpdateSender item={item} />
+        <div className="shrink-0">
+          <CaseMenu item={item} />
+        </div>
       </div>
       <h2>{item.title}</h2>
       <ProjectTags caseId={item.id} />
-      <div className="update-events">
-        {messages.map((message) => (
-          <article key={message.id}>
-            <header>
-              <Check size={14} className="event-check" aria-hidden="true" />
-              <span className={message.from === item.who ? 'sr-only' : 'event-sender'}>
-                From {message.from}
-              </span>
-              <time dateTime={message.receivedAt}>{time(message.receivedAt)}</time>
-            </header>
-            <MailBody
-              message={message}
-              onOpenOverlay={() => setOverlayMessage(message)}
-              plain={(body) => {
-                const [first, ...rest] = body.split('\n');
-                return (
-                  <>
-                    <h3>{first || message.subject}</h3>
-                    {rest.length > 0 && <p>{rest.join('\n')}</p>}
-                  </>
-                );
-              }}
-            />
-          </article>
-        ))}
+      <div className="mt-4">
+        <UpdateSection title="Overview">
+          <p className="m-0 pb-4 text-control leading-relaxed wrap-anywhere whitespace-pre-wrap text-muted">
+            {item.summary || item.details || 'No overview available.'}
+          </p>
+        </UpdateSection>
+        <UpdateSection title="Original email">
+          <div className="update-events divide-y divide-line">
+            {messages.map((message) => (
+              <article className="py-3 wrap-anywhere first:pt-0" key={message.id}>
+                <header className="mb-2">
+                  <div className="flex flex-wrap items-baseline gap-x-3 text-caption text-muted">
+                    <span className={senderName(message) === sender ? 'sr-only' : undefined}>
+                      From {senderName(message)}
+                    </span>
+                    <time className="ml-auto shrink-0" dateTime={message.receivedAt}>
+                      {fullTime(message.receivedAt)}
+                    </time>
+                  </div>
+                  {message.subject && message.subject !== item.title && (
+                    <h4 className="mt-1 mb-0 text-control font-medium normal-case">{message.subject}</h4>
+                  )}
+                </header>
+                <MailBody message={message} onOpenOverlay={() => setOverlayMessage(message)} />
+              </article>
+            ))}
+            {!messages.length && (
+              <p className="m-0 pb-3 text-control text-muted">No original email available.</p>
+            )}
+          </div>
+        </UpdateSection>
       </div>
       {overlayMessage && (
         <FullMailDialog message={overlayMessage} onClose={() => setOverlayMessage(null)} wide />
@@ -136,39 +187,30 @@ export function Updates() {
               {items.length ? (
                 items.map((item) => {
                   const checked = isSeen(item);
-                  const threads =
-                    data?.associations.filter((a) => a.caseId === item.id).map((a) => a.threadId) || [];
-                  const count = data?.messages.filter((m) => threads.includes(m.threadId)).length || 0;
                   return (
                     <div
-                      className={`update-row ${selected?.id === item.id ? 'selected' : ''}`}
+                      className={`update-row mb-2 flex items-start rounded-control border border-line ${selected?.id === item.id ? 'selected bg-selected' : 'hover:bg-subtle'}`}
                       data-case-checked={checked}
                       key={item.id}
                     >
                       <button
                         type="button"
-                        className="digest-select"
+                        className="flex min-w-0 flex-1 flex-col gap-1.5 rounded-control px-3 py-2.5 text-left text-control"
                         onClick={() => navigate('updates', item.id)}
                         aria-pressed={selected?.id === item.id}
                       >
-                        <SenderAvatar name={item.who} email={item.email} />
-                        <span className="digest-copy">
-                          <span>
-                            {item.who}
-                            {item.context && ` · ${item.context}`}
-                          </span>
-                          <strong className={checked ? 'text-muted' : undefined}>{item.title}</strong>
-                          <span>{item.summary}</span>
-                          <ProjectTags caseId={item.id} />
-                        </span>
-                        <small>
-                          Latest {relative(item.updatedAt)} · {count} {count === 1 ? 'email' : 'emails'}
-                        </small>
+                        <UpdateSender item={item} />
+                        <strong
+                          className={`line-clamp-2 text-base leading-snug font-medium wrap-anywhere ${checked ? 'text-muted' : ''}`}
+                          title={item.title}
+                        >
+                          {item.title}
+                        </strong>
                       </button>
                       <CheckBox
                         expanded
                         checked={checked}
-                        className="mx-[13px]"
+                        className="mt-3 mr-3"
                         label={`Mark ${item.title} ${checked ? 'unseen' : 'seen'}`}
                         onChange={() => toggleCase(item)}
                       />
